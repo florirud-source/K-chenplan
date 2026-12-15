@@ -1,0 +1,3356 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0F172A">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="application-name" content="KüchenPlan AI">
+    <title>KüchenPlan AI – Dienstplan, KI-Scanner & Ist-Zeiterfassung</title>
+
+    <!-- Dynamisches SVG-App-Icon & PWA-Manifest werden per Script eingebunden -->
+    <link id="pwa-apple-icon" rel="apple-touch-icon">
+    <link id="pwa-manifest-link" rel="manifest">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Font: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #F1F5F9;
+            color: #0F172A;
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Touch-freundliche Mindestflächen */
+        .touch-target {
+            min-height: 44px;
+        }
+
+        /* A4-Querformat Druckansicht */
+        @media print {
+            @page {
+                size: A4 landscape;
+                margin: 9mm;
+            }
+            body {
+                background-color: #FFFFFF !important;
+                color: #000000 !important;
+                padding-bottom: 0 !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-only {
+                display: block !important;
+            }
+            .print-container {
+                max-width: 100% !important;
+                width: 100% !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            table {
+                width: 100% !important;
+                border-collapse: collapse !important;
+                font-size: 8.5pt !important;
+            }
+            th, td {
+                border: 1px solid #94A3B8 !important;
+                padding: 4px 5px !important;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col pb-24 md:pb-8">
+
+    <!-- Toast-Benachrichtigungen -->
+    <div id="toast-container" class="fixed top-16 right-3 left-3 sm:left-auto sm:right-4 z-50 flex flex-col gap-2 no-print pointer-events-none"></div>
+
+    <!-- ==========================================
+         OBERE APP-LEISTE (PROFI-KÜCHEN-HEADER)
+         ========================================== -->
+    <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30 no-print shadow-md">
+        <div class="max-w-[1480px] mx-auto px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2">
+            
+            <!-- Logo & Titel -->
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-10 h-10 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center font-extrabold text-xl shadow-xs shrink-0">
+                    🔪
+                </div>
+                <div class="truncate">
+                    <div class="flex items-center gap-1.5">
+                        <h1 class="text-sm sm:text-lg font-extrabold tracking-tight truncate">KüchenPlan AI</h1>
+                        <span class="hidden sm:inline-block px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-bold">ANDROID PWA</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 truncate">Dienstplan, KI-Scanner & Ist-Zeiterfassung</p>
+                </div>
+            </div>
+
+            <!-- Rechts: KI-Verbindungsstatus, Team & Einstellungen/Android -->
+            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <button onclick="openSettingsModal()" id="ai-status-pill" class="touch-target px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition-colors bg-amber-500/15 border-amber-500/40 text-amber-300 hover:bg-amber-500/25" title="Gemini KI-Status & Android-Installation">
+                    <span id="ai-status-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+                    <span id="ai-status-label" class="hidden sm:inline">API-Key fehlt</span>
+                    <span class="sm:hidden">KI</span>
+                </button>
+
+                <button onclick="openTeamModal()" class="touch-target px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs sm:text-sm font-semibold text-white flex items-center gap-1.5 transition-colors">
+                    <span>👥</span>
+                    <span class="hidden sm:inline">Team</span>
+                </button>
+
+                <button onclick="openSettingsModal()" class="touch-target px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm font-semibold text-white flex items-center justify-center transition-colors" title="Einstellungen & Android-App installieren">
+                    <span>⚙️</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Desktop-Navigation (4 Haupt-Tabs) -->
+        <nav class="hidden md:block bg-slate-950/60 border-t border-slate-800">
+            <div class="max-w-[1480px] mx-auto px-6 flex items-center gap-2 py-2">
+                <button onclick="switchTab('plan')" id="desk-tab-plan" class="px-4 py-2 rounded-xl text-sm font-extrabold transition-all flex items-center gap-2 bg-amber-500 text-slate-950">
+                    <span>📅</span>
+                    <span>Dienstplan (Soll)</span>
+                </button>
+                <button onclick="switchTab('scanner')" id="desk-tab-scanner" class="px-4 py-2 rounded-xl text-sm font-semibold transition-all flex items-center gap-2 text-slate-300 hover:text-white hover:bg-slate-800">
+                    <span>📷</span>
+                    <span>KI-Scanner</span>
+                </button>
+                <button onclick="switchTab('actual')" id="desk-tab-actual" class="px-4 py-2 rounded-xl text-sm font-semibold transition-all flex items-center gap-2 text-slate-300 hover:text-white hover:bg-slate-800">
+                    <span>⏱️</span>
+                    <span>Ist-Zeiten</span>
+                </button>
+                <button onclick="switchTab('summary')" id="desk-tab-summary" class="px-4 py-2 rounded-xl text-sm font-semibold transition-all flex items-center gap-2 text-slate-300 hover:text-white hover:bg-slate-800">
+                    <span>📊</span>
+                    <span>Abgleich & Export</span>
+                </button>
+            </div>
+        </nav>
+    </header>
+
+    <!-- ==========================================
+         WOCHENNAVIGATION & AZG-STATUSLEISTE
+         ========================================== -->
+    <div id="week-toolbar" class="bg-white border-b border-slate-200 no-print shadow-2xs">
+        <div class="max-w-[1480px] mx-auto px-3 sm:px-6 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+            
+            <!-- Kalenderwoche Blättern -->
+            <div class="flex items-center justify-between sm:justify-start gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200">
+                <button onclick="changeWeek(-1)" class="touch-target px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-xs font-extrabold text-slate-800 shadow-2xs">
+                    ◀
+                </button>
+                <div class="px-2.5 text-center">
+                    <div id="kw-title-text" class="text-xs sm:text-sm font-extrabold text-slate-900">KW -- / ----</div>
+                    <div id="kw-range-text" class="text-[11px] font-medium text-slate-500">--.--. – --.--.----</div>
+                </div>
+                <button onclick="changeWeek(1)" class="touch-target px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-xs font-extrabold text-slate-800 shadow-2xs">
+                    ▶
+                </button>
+                <button onclick="goToCurrentWeek()" class="touch-target px-2.5 py-1.5 rounded-lg bg-slate-900 text-amber-400 text-xs font-bold">
+                    Heute
+                </button>
+            </div>
+
+            <!-- Rechte Kontext-Buttons & Ruhezeit-Warnung -->
+            <div class="flex flex-wrap items-center gap-2">
+                <div id="azg-global-badge" class="hidden px-3 py-2 rounded-xl bg-red-50 border border-red-300 text-red-800 text-xs font-extrabold flex items-center gap-1.5">
+                    <span>⚠️</span>
+                    <span id="azg-global-text">1 Ruhezeit-Warnung</span>
+                </div>
+
+                <!-- Mobile Umschalter: Tages-Kartenansicht vs. Wochen-Matrix -->
+                <div id="mobile-view-toggle" class="flex md:hidden items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+                    <button onclick="setMobileLayout('day')" id="mob-layout-day" class="px-2.5 py-1.5 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-2xs">
+                        Tages-Karten
+                    </button>
+                    <button onclick="setMobileLayout('matrix')" id="mob-layout-matrix" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600">
+                        Matrix Mo–So
+                    </button>
+                </div>
+
+                <button onclick="copyPreviousWeekPlan()" id="btn-copy-week" class="touch-target px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                    <span>📋</span>
+                    <span>Woche kopieren</span>
+                </button>
+
+                <button onclick="confirmAllOpenUpToToday()" id="btn-confirm-all-actual" class="hidden touch-target px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-xs flex items-center gap-1.5">
+                    <span>✓</span>
+                    <span>Offene bis heute übernehmen</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Tages-Auswahlleiste (nur sichtbar auf Mobile in der Tages-Kartenansicht) -->
+        <div id="mobile-day-strip" class="md:hidden px-3 pb-2.5">
+            <div id="mobile-day-buttons" class="grid grid-cols-7 gap-1">
+                <!-- Mo..So Buttons -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         HAUPTINHALT (4 TABS)
+         ========================================== -->
+    <main class="flex-1 max-w-[1480px] w-full mx-auto px-3 sm:px-6 py-4 space-y-4 print-container">
+
+        <!-- Druck-Kopfbereich -->
+        <div class="hidden print-only border-b-2 border-slate-900 pb-2 mb-3">
+            <div class="flex justify-between items-end">
+                <div>
+                    <h1 id="print-title" class="text-lg font-extrabold">KüchenPlan AI – Wochen-Dienstplan</h1>
+                    <p id="print-subtitle" class="text-xs text-slate-700"></p>
+                </div>
+                <div class="text-right text-[11px] text-slate-600">
+                    Stand: <span id="print-timestamp"></span>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==========================================
+             TAB 1 & TAB 3: DIENSTPLAN (SOLL) & IST-ZEITEN
+             ========================================== -->
+        <section id="view-schedule" class="space-y-3">
+            
+            <!-- Mobile Tages-Kartenansicht -->
+            <div id="mobile-day-cards-container" class="md:hidden space-y-2.5 no-print">
+                <!-- Wird dynamisch befüllt -->
+            </div>
+
+            <!-- Wochen-Matrix (auf Desktop immer sichtbar, auf Mobile umschaltbar, beim Drucken immer sichtbar) -->
+            <div id="desktop-matrix-wrapper" class="hidden md:block bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse min-w-[1120px]">
+                        <thead>
+                            <tr id="matrix-head-row" class="bg-slate-50 border-b border-slate-200 text-xs uppercase tracking-wider text-slate-600">
+                                <!-- Spaltenköpfe -->
+                            </tr>
+                        </thead>
+                        <tbody id="matrix-body" class="divide-y divide-slate-200 text-sm">
+                            <!-- Mitarbeiterzeilen -->
+                        </tbody>
+                        <tfoot>
+                            <tr id="matrix-foot-row" class="bg-slate-100 border-t-2 border-slate-300 text-xs text-slate-800">
+                                <!-- Tagesbesetzung -->
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Farblegende -->
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 px-1 no-print">
+                <div class="flex flex-wrap items-center gap-3">
+                    <span class="font-bold text-slate-800">Schichten:</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span> Früh</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Spät / Tag</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-violet-500"></span> Teildienst</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span> Frei</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Urlaub / Ist ✓</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> Krank</span>
+                </div>
+                <span id="schedule-tip-text" class="text-slate-500 font-medium">Tippe auf eine Schicht zum Bearbeiten.</span>
+            </div>
+        </section>
+
+        <!-- ==========================================
+             TAB 2: GEMINI VISION KI-SCANNER
+             ========================================== -->
+        <section id="view-scanner" class="hidden space-y-4 no-print">
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-xs space-y-5">
+                
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
+                    <div>
+                        <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 flex items-center gap-2">
+                            <span>📷</span>
+                            <span>KI-Dienstplan-Scanner (Gemini Vision)</span>
+                        </h2>
+                        <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
+                            Fotografiere den ausgehängten Dienstplan – die KI zerlegt Namen, Wochentage und Zeiten automatisch in deine Wochenmatrix.
+                        </p>
+                    </div>
+                    <span class="px-3 py-1 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-700 self-start">
+                        Zielwoche: <span id="scanner-target-kw">KW --</span>
+                    </span>
+                </div>
+
+                <!-- API-Key Hinweis-Banner (falls noch kein Key gespeichert) -->
+                <div id="scanner-no-key-banner" class="bg-amber-50 border border-amber-300 rounded-2xl p-4 space-y-3">
+                    <div class="flex items-start gap-2.5">
+                        <span class="text-xl">🔑</span>
+                        <div class="text-xs sm:text-sm text-amber-950">
+                            <p class="font-extrabold">Für echte Kamera-Scans eigenen Gemini API-Key hinterlegen (kostenlos)</p>
+                            <p class="text-amber-800 mt-0.5">
+                                Hol dir deinen kostenlosen Schlüssel unter
+                                <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="underline font-bold text-amber-950">aistudio.google.com/apikey</a>
+                                (unterstützt <code class="bg-amber-200/70 px-1 rounded font-bold">AQ....</code> und <code class="bg-amber-200/70 px-1 rounded font-bold">AIza...</code>) oder teste die Zerlegung sofort mit dem Beispiel-Scan.
+                            </p>
+                        </div>
+                    </div>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input type="password" id="quick-api-key-input" placeholder="Gemini API-Key einfügen (AQ.... oder AIza...)" class="touch-target flex-1 rounded-xl border border-amber-300 bg-white px-3.5 py-2 text-sm focus:outline-none focus:border-amber-600">
+                        <button type="button" onclick="saveQuickApiKey()" class="touch-target px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-extrabold">
+                            Key speichern
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Große Android Kamera- & Galerie-Buttons -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <label class="touch-target cursor-pointer rounded-2xl bg-amber-500 hover:bg-amber-400 active:scale-[0.99] text-slate-950 p-4 flex flex-col items-center justify-center text-center shadow-sm transition-all">
+                        <span class="text-3xl mb-1">📸</span>
+                        <span class="text-sm sm:text-base font-extrabold">Dienstplan mit Kamera fotografieren</span>
+                        <span class="text-[11px] font-semibold text-amber-950/80 mt-0.5">Öffnet direkt die Rückkamera</span>
+                        <input type="file" accept="image/*" capture="environment" onchange="handleScannerImageSelect(event)" class="hidden">
+                    </label>
+
+                    <label class="touch-target cursor-pointer rounded-2xl border-2 border-slate-300 bg-slate-50 hover:bg-slate-100 active:scale-[0.99] text-slate-900 p-4 flex flex-col items-center justify-center text-center transition-all">
+                        <span class="text-3xl mb-1">🖼️</span>
+                        <span class="text-sm sm:text-base font-extrabold">Foto aus Galerie wählen</span>
+                        <span class="text-[11px] text-slate-500 mt-0.5">WhatsApp-Bild oder Screenshot laden</span>
+                        <input type="file" accept="image/*" onchange="handleScannerImageSelect(event)" class="hidden">
+                    </label>
+
+                    <button type="button" onclick="runSimulatedPhotoScan()" class="touch-target rounded-2xl border-2 border-sky-300 bg-sky-50 hover:bg-sky-100 active:scale-[0.99] text-sky-950 p-4 flex flex-col items-center justify-center text-center transition-all">
+                        <span class="text-3xl mb-1">🧪</span>
+                        <span class="text-sm sm:text-base font-extrabold">Beispiel-Scan simulieren</span>
+                        <span class="text-[11px] text-sky-800 mt-0.5">Sofort-Demo ohne API-Key starten</span>
+                    </button>
+                </div>
+
+                <!-- Bildvorschau mit 90°-Drehen & Start-Button -->
+                <div id="scanner-image-box" class="hidden bg-slate-900 rounded-2xl p-4 text-white space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="rotateScannerImage(-90)" class="touch-target px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold">
+                                ↺ 90° links
+                            </button>
+                            <button type="button" onclick="rotateScannerImage(90)" class="touch-target px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold">
+                                ↻ 90° rechts
+                            </button>
+                            <span class="text-[11px] text-slate-400 hidden sm:inline">Komprimiert auf max. 1600px</span>
+                        </div>
+
+                        <button type="button" onclick="analyzeImageWithGemini()" id="btn-run-gemini-vision" class="touch-target px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs sm:text-sm font-extrabold shadow-sm flex items-center gap-2">
+                            <span>✨</span>
+                            <span>Jetzt mit Gemini KI auslesen</span>
+                        </button>
+                    </div>
+
+                    <div class="rounded-xl bg-slate-950 border border-slate-800 p-2 flex items-center justify-center max-h-80 overflow-auto">
+                        <canvas id="scanner-preview-canvas" class="max-w-full h-auto rounded-lg"></canvas>
+                    </div>
+                </div>
+
+                <!-- Ladeindikator -->
+                <div id="scanner-loading-box" class="hidden py-10 text-center bg-slate-50 rounded-2xl border border-slate-200 space-y-2.5">
+                    <div class="inline-block w-10 h-10 border-4 border-amber-500 border-t-transparent rounded-full animate-spin"></div>
+                    <div class="text-sm sm:text-base font-extrabold text-slate-900">Gemini Vision zerlegt den Dienstplan...</div>
+                    <p class="text-xs text-slate-500">Namen, Wochentage (Mo–So), Schichtzeiten und Pausen werden erkannt.</p>
+                </div>
+
+                <!-- Interaktive Vorschau- & Korrekturtabelle -->
+                <div id="scanner-results-box" class="hidden space-y-4 pt-2">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-100 p-3.5 rounded-xl border border-slate-200">
+                        <div>
+                            <h3 class="text-sm sm:text-base font-extrabold text-slate-900">Erkannte Dienstplan-Daten prüfen</h3>
+                            <p class="text-xs text-slate-600">
+                                <span class="px-1.5 py-0.5 rounded bg-amber-200 text-amber-950 font-bold">⚠️ Gelb markierte Felder</span> bitte antippen und prüfen.
+                            </p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <label class="text-xs font-bold text-slate-700">Modus:</label>
+                            <select id="scanner-merge-mode" class="touch-target rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold">
+                                <option value="replace">Woche überschreiben</option>
+                                <option value="empty_only">Nur leere Zellen füllen</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto rounded-2xl border border-slate-200">
+                        <table class="w-full text-left border-collapse min-w-[920px] text-xs">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-200 text-slate-700 font-extrabold">
+                                    <th class="py-3 px-3 w-52">Erkannter Name & Zuordnung</th>
+                                    <th class="py-3 px-2 text-center">Mo</th>
+                                    <th class="py-3 px-2 text-center">Di</th>
+                                    <th class="py-3 px-2 text-center">Mi</th>
+                                    <th class="py-3 px-2 text-center">Do</th>
+                                    <th class="py-3 px-2 text-center">Fr</th>
+                                    <th class="py-3 px-2 text-center">Sa</th>
+                                    <th class="py-3 px-2 text-center">So</th>
+                                </tr>
+                            </thead>
+                            <tbody id="scanner-results-tbody" class="divide-y divide-slate-200">
+                                <!-- Dynamische Zeilen -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row items-center justify-end gap-3 pt-1">
+                        <button type="button" onclick="applyScannedDataToSchedule()" class="touch-target w-full sm:w-auto px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold shadow-sm flex items-center justify-center gap-2">
+                            <span>✅</span>
+                            <span>In Dienstplan übernehmen</span>
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- ==========================================
+             TAB 4: SOLL / IST-ABGLEICH & 1-KLICK-EXPORTE
+             ========================================== -->
+        <section id="view-summary" class="hidden space-y-4">
+            
+            <!-- 1-Klick-Export-Leiste -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3 no-print">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-sm sm:text-base font-extrabold text-slate-900">1-Klick-Exporte & Datensicherung</h2>
+                    <span id="summary-kw-badge" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 text-xs font-extrabold">KW --</span>
+                </div>
+                <div class="grid grid-cols-2 lg:grid-cols-5 gap-2">
+                    <button type="button" onclick="exportCsvExcel()" class="touch-target px-3 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-2xs">
+                        <span>📊</span>
+                        <span>Excel / CSV Export</span>
+                    </button>
+                    <button type="button" onclick="copyWhatsAppPlan()" class="touch-target px-3 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-2xs">
+                        <span>💬</span>
+                        <span>WhatsApp-Text kopieren</span>
+                    </button>
+                    <button type="button" onclick="window.print()" class="touch-target px-3 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-900 text-xs font-extrabold flex items-center justify-center gap-1.5">
+                        <span>🖨️</span>
+                        <span>Drucken / A4-PDF</span>
+                    </button>
+                    <button type="button" onclick="downloadJsonBackup()" class="touch-target px-3 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-900 text-xs font-bold flex items-center justify-center gap-1.5">
+                        <span>💾</span>
+                        <span>JSON Backup</span>
+                    </button>
+                    <label class="touch-target cursor-pointer px-3 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-900 text-xs font-bold flex items-center justify-center gap-1.5">
+                        <span>📂</span>
+                        <span>Backup laden</span>
+                        <input type="file" accept=".json" onchange="uploadJsonBackup(event)" class="hidden">
+                    </label>
+                </div>
+            </div>
+
+            <!-- KPI-Karten -->
+            <div id="summary-kpi-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <!-- Dynamische Kennzahlen -->
+            </div>
+
+            <!-- Wochen-Stundenbilanz Tabelle -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+                <div class="px-4 py-3.5 border-b border-slate-200 bg-slate-50">
+                    <h3 class="text-sm sm:text-base font-extrabold text-slate-900">Soll / Ist-Wochenbilanz pro Mitarbeiter</h3>
+                    <p class="text-xs text-slate-500">Vertrags-Soll, geplanter Dienstplan, tatsächliche Ist-Stunden, Wochen-Differenz, Gesamtsaldo und Ruhezeit-Status.</p>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse min-w-[820px] text-xs sm:text-sm">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-600">
+                                <th class="py-3 px-4 font-extrabold">Mitarbeiter & Posten</th>
+                                <th class="py-3 px-3 text-right font-extrabold">Wochen-Soll</th>
+                                <th class="py-3 px-3 text-right font-extrabold">Geplant (Soll)</th>
+                                <th class="py-3 px-3 text-right font-extrabold">Tatsächlich (Ist)</th>
+                                <th class="py-3 px-3 text-right font-extrabold">Wochen-Diff.</th>
+                                <th class="py-3 px-3 text-right font-extrabold">Gesamtsaldo</th>
+                                <th class="py-3 px-4 text-center font-extrabold">AZG-Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="summary-tbody" class="divide-y divide-slate-200">
+                            <!-- Dynamische Zeilen -->
+                        </tbody>
+                        <tfoot id="summary-tfoot" class="bg-slate-100 border-t-2 border-slate-300 font-extrabold text-slate-900">
+                            <!-- Gesamtsumme -->
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Tagesgenaue Abweichungen -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+                <div class="px-4 py-3.5 border-b border-slate-200 bg-slate-50">
+                    <h3 class="text-sm sm:text-base font-extrabold text-slate-900">Tagesgenaue Abweichungen (Geplant vs. Tatsächlich)</h3>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse min-w-[780px] text-xs sm:text-sm">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-600">
+                                <th class="py-2.5 px-4 font-extrabold">Tag</th>
+                                <th class="py-2.5 px-3 font-extrabold">Mitarbeiter</th>
+                                <th class="py-2.5 px-3 font-extrabold">Geplant</th>
+                                <th class="py-2.5 px-3 font-extrabold">Tatsächlich</th>
+                                <th class="py-2.5 px-3 text-right font-extrabold">Differenz</th>
+                                <th class="py-2.5 px-4 font-extrabold">Bemerkung</th>
+                            </tr>
+                        </thead>
+                        <tbody id="summary-daily-tbody" class="divide-y divide-slate-200">
+                            <!-- Dynamische Tageszeilen -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Daten-Verwaltung am Ende (Musterdaten laden / leeren) -->
+            <div class="flex flex-wrap items-center justify-end gap-2 pt-2 no-print">
+                <button type="button" onclick="resetToDemoData()" class="touch-target px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700">
+                    🔄 Musterdaten wiederherstellen
+                </button>
+                <button type="button" onclick="openClearAllModal()" class="touch-target px-3.5 py-2 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-xs font-extrabold text-red-700">
+                    🗑️ Musterdaten leeren
+                </button>
+            </div>
+        </section>
+
+        <!-- Unterschriftenzeile im Druck -->
+        <div class="hidden print-only mt-6 pt-4 border-t border-slate-400">
+            <div class="grid grid-cols-2 gap-16 text-xs text-slate-800">
+                <div>
+                    <div class="border-b border-slate-500 h-7 mb-1"></div>
+                    <span>Datum, Unterschrift Küchenchef / Souschef</span>
+                </div>
+                <div>
+                    <div class="border-b border-slate-500 h-7 mb-1"></div>
+                    <span>Datum, Unterschrift Betriebsleitung</span>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- ==========================================
+         FESTE ANDROID-NAVIGATIONSLEISTE UNTEN (MOBILE)
+         ========================================== -->
+    <nav class="md:hidden fixed bottom-0 inset-x-0 bg-slate-900 border-t border-slate-800 z-30 no-print shadow-2xl">
+        <div class="grid grid-cols-4 h-16">
+            <button onclick="switchTab('plan')" id="mob-tab-plan" class="flex flex-col items-center justify-center gap-0.5 text-amber-400 font-extrabold text-[11px] border-t-2 border-amber-400">
+                <span class="text-lg leading-none">📅</span>
+                <span>Dienstplan</span>
+            </button>
+            <button onclick="switchTab('scanner')" id="mob-tab-scanner" class="flex flex-col items-center justify-center gap-0.5 text-slate-400 font-semibold text-[11px] border-t-2 border-transparent">
+                <span class="text-lg leading-none">📷</span>
+                <span>KI-Scanner</span>
+            </button>
+            <button onclick="switchTab('actual')" id="mob-tab-actual" class="flex flex-col items-center justify-center gap-0.5 text-slate-400 font-semibold text-[11px] border-t-2 border-transparent">
+                <span class="text-lg leading-none">⏱️</span>
+                <span>Ist-Zeiten</span>
+            </button>
+            <button onclick="switchTab('summary')" id="mob-tab-summary" class="flex flex-col items-center justify-center gap-0.5 text-slate-400 font-semibold text-[11px] border-t-2 border-transparent">
+                <span class="text-lg leading-none">📊</span>
+                <span>Abgleich</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- ==========================================
+         MODAL 1: SCHICHT-EDITOR (SOLL-DIENSTPLAN)
+         ========================================== -->
+    <div id="plan-editor-modal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-xs z-40 hidden items-end sm:items-center justify-center sm:p-4 no-print">
+        <div class="bg-white rounded-t-3xl sm:rounded-2xl border border-slate-200 shadow-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto">
+            <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between sticky top-0 bg-white z-10">
+                <div>
+                    <h3 id="pe-title" class="text-base font-extrabold text-slate-900">Schicht planen</h3>
+                    <p id="pe-subtitle" class="text-xs text-slate-500"></p>
+                </div>
+                <button onclick="closePlanEditor()" class="touch-target w-10 h-10 rounded-xl text-slate-500 hover:bg-slate-100 flex items-center justify-center font-bold">✕</button>
+            </div>
+
+            <div class="p-5 space-y-4">
+                <!-- Vorlagen -->
+                <div>
+                    <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">Schnell-Vorlagen</label>
+                    <div class="flex flex-wrap gap-1.5">
+                        <button type="button" onclick="applyPlanPreset('early', '06:30', '15:00')" class="touch-target px-3 py-1.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-950 text-xs font-bold">Früh 06:30–15:00</button>
+                        <button type="button" onclick="applyPlanPreset('late', '14:00', '22:30')" class="touch-target px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs font-bold">Spät 14:00–22:30</button>
+                        <button type="button" onclick="applyPlanPreset('split', '10:00', '14:00', '17:30', '21:30')" class="touch-target px-3 py-1.5 rounded-xl bg-violet-50 border border-violet-200 text-violet-950 text-xs font-bold">Teildienst 10–14 / 17:30–21:30</button>
+                        <button type="button" onclick="applyPlanPreset('off')" class="touch-target px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-800 text-xs font-bold">Frei</button>
+                        <button type="button" onclick="applyPlanPreset('vacation')" class="touch-target px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-950 text-xs font-bold">Urlaub</button>
+                        <button type="button" onclick="applyPlanPreset('sick')" class="touch-target px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-950 text-xs font-bold">Krank</button>
+                    </div>
+                </div>
+
+                <!-- Schichtart & Posten -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Schichtart / Status</label>
+                        <select id="pe-type" onchange="onPlanTypeChange()" class="touch-target w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                            <option value="early">Frühschicht</option>
+                            <option value="day">Tagdienst</option>
+                            <option value="late">Spätschicht</option>
+                            <option value="split">Teildienst (2 Blöcke)</option>
+                            <option value="off">Frei</option>
+                            <option value="vacation">Urlaub (U)</option>
+                            <option value="sick">Krank (K)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Küchenposten</label>
+                        <select id="pe-station" class="touch-target w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                            <option value="Küchenchef">Küchenchef</option>
+                            <option value="Souschef">Souschef</option>
+                            <option value="Saucier/Passe">Saucier/Passe</option>
+                            <option value="Entremetier">Entremetier</option>
+                            <option value="Gardemanger">Gardemanger</option>
+                            <option value="Patisserie">Patisserie</option>
+                            <option value="Spülküche">Spülküche</option>
+                            <option value="Springer">Springer</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Zeiten -->
+                <div id="pe-times-wrap" class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-3">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Startzeit</label>
+                            <input type="time" id="pe-start1" oninput="updatePlanEditorPreview()" class="touch-target w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Endzeit</label>
+                            <input type="time" id="pe-end1" oninput="updatePlanEditorPreview()" class="touch-target w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold">
+                        </div>
+                    </div>
+
+                    <div id="pe-split-wrap" class="hidden grid-cols-2 gap-3 pt-2 border-t border-slate-200">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">2. Block Start</label>
+                            <input type="time" id="pe-start2" oninput="updatePlanEditorPreview()" class="touch-target w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">2. Block Ende</label>
+                            <input type="time" id="pe-end2" oninput="updatePlanEditorPreview()" class="touch-target w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3 pt-2 border-t border-slate-200 items-center">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Pause (Minuten)</label>
+                            <input type="number" id="pe-break" min="0" max="180" step="5" value="30" oninput="updatePlanEditorPreview()" class="touch-target w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold">
+                        </div>
+                        <div class="pt-4">
+                            <button type="button" onclick="autoSetPlanBreak()" class="text-xs font-bold text-amber-700 underline">
+                                Auto-Pause (30m ab 6h)
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Notiz -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Notiz (optional)</label>
+                    <input type="text" id="pe-note" placeholder="z. B. Mise en Place, Bankett, Wareneingang..." class="touch-target w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                </div>
+
+                <!-- Live-Berechnung & AZG-Warnung -->
+                <div class="bg-slate-900 text-white rounded-2xl p-3.5 space-y-1.5">
+                    <div class="flex items-center justify-between text-xs">
+                        <span class="text-slate-400">Netto-Arbeitszeit:</span>
+                        <span id="pe-preview-hours" class="font-extrabold text-amber-400 text-sm">8,00 Std.</span>
+                    </div>
+                    <div id="pe-preview-warnings" class="space-y-1"></div>
+                </div>
+            </div>
+
+            <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
+                <button type="button" onclick="clearPlanCell()" class="touch-target px-3 py-2 rounded-xl text-xs font-bold text-red-600 hover:bg-red-100">
+                    Zelle leeren
+                </button>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="closePlanEditor()" class="touch-target px-4 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700">
+                        Abbrechen
+                    </button>
+                    <button type="button" onclick="savePlanCell()" class="touch-target px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold shadow-xs">
+                        Speichern
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         MODAL 2: IST-ZEITEN EDITOR
+         ========================================== -->
+    <div id="actual-editor-modal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-xs z-40 hidden items-end sm:items-center justify-center sm:p-4 no-print">
+        <div class="bg-white rounded-t-3xl sm:rounded-2xl border border-slate-200 shadow-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto">
+            <div class="px-5 py-4 border-b border-emerald-900 flex items-center justify-between bg-emerald-950 text-white sticky top-0 z-10">
+                <div>
+                    <h3 id="ae-title" class="text-base font-extrabold">Ist-Arbeitszeit erfassen</h3>
+                    <p id="ae-subtitle" class="text-xs text-emerald-200"></p>
+                </div>
+                <button onclick="closeActualEditor()" class="touch-target w-10 h-10 rounded-xl text-emerald-200 hover:bg-emerald-900 flex items-center justify-center font-bold">✕</button>
+            </div>
+
+            <div class="p-5 space-y-4">
+                <!-- Soll-Referenz -->
+                <div class="p-3 rounded-2xl bg-slate-100 border border-slate-200 flex items-center justify-between gap-2 text-xs">
+                    <div>
+                        <span class="font-bold text-slate-600">Geplanter Dienst:</span>
+                        <div id="ae-plan-ref" class="font-extrabold text-slate-900 mt-0.5">–</div>
+                    </div>
+                    <button type="button" id="ae-btn-copy-plan" onclick="copyPlanToActualForm()" class="touch-target px-3 py-1.5 rounded-xl bg-white border border-slate-300 text-emerald-800 font-extrabold text-xs shrink-0">
+                        ✓ Wie geplant
+                    </button>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Tatsächlicher Status</label>
+                    <select id="ae-status" onchange="onActualStatusChange()" class="touch-target w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                        <option value="worked">Gearbeitet (Ist-Zeit eintragen)</option>
+                        <option value="split">Gearbeitet – Teildienst (2 Blöcke)</option>
+                        <option value="off">Frei / Nicht gearbeitet</option>
+                        <option value="vacation">Urlaub (U)</option>
+                        <option value="sick">Krank (K)</option>
+                    </select>
+                </div>
+
+                <div id="ae-times-wrap" class="bg-emerald-50/60 p-4 rounded-2xl border border-emerald-200 space-y-3">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-800 mb-1">Ist-Von</label>
+                            <input type="time" id="ae-start1" oninput="updateActualEditorPreview()" class="touch-target w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-800 mb-1">Ist-Bis</label>
+                            <input type="time" id="ae-end1" oninput="updateActualEditorPreview()" class="touch-target w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold">
+                        </div>
+                    </div>
+
+                    <div id="ae-split-wrap" class="hidden grid-cols-2 gap-3 pt-2 border-t border-emerald-200">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-800 mb-1">2. Block Ist-Von</label>
+                            <input type="time" id="ae-start2" oninput="updateActualEditorPreview()" class="touch-target w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-800 mb-1">2. Block Ist-Bis</label>
+                            <input type="time" id="ae-end2" oninput="updateActualEditorPreview()" class="touch-target w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold">
+                        </div>
+                    </div>
+
+                    <!-- Schnell-Plus-Buttons für längeres Service -->
+                    <div class="flex flex-wrap items-center gap-1.5 pt-1">
+                        <span class="text-xs font-bold text-slate-600 mr-1">Längerer Service:</span>
+                        <button type="button" onclick="addMinutesToActualForm(15)" class="touch-target px-3 py-1.5 rounded-xl bg-white border border-emerald-300 hover:bg-emerald-100 text-emerald-950 text-xs font-extrabold">+15m</button>
+                        <button type="button" onclick="addMinutesToActualForm(30)" class="touch-target px-3 py-1.5 rounded-xl bg-white border border-emerald-300 hover:bg-emerald-100 text-emerald-950 text-xs font-extrabold">+30m</button>
+                        <button type="button" onclick="addMinutesToActualForm(60)" class="touch-target px-3 py-1.5 rounded-xl bg-white border border-emerald-300 hover:bg-emerald-100 text-emerald-950 text-xs font-extrabold">+60m</button>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3 pt-2 border-t border-emerald-200 items-center">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-800 mb-1">Tatsächliche Pause (Min.)</label>
+                            <input type="number" id="ae-break" min="0" max="180" step="5" value="30" oninput="updateActualEditorPreview()" class="touch-target w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold">
+                        </div>
+                        <div class="flex gap-1.5 pt-4">
+                            <button type="button" onclick="setActualFormBreak(0)" class="touch-target px-2.5 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-bold">0m</button>
+                            <button type="button" onclick="setActualFormBreak(30)" class="touch-target px-2.5 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-bold">30m</button>
+                            <button type="button" onclick="setActualFormBreak(45)" class="touch-target px-2.5 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-bold">45m</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Bemerkung (z. B. Bankett / Aufbau)</label>
+                    <input type="text" id="ae-note" placeholder="Grund für Überstunden oder Notiz..." class="touch-target w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                </div>
+
+                <!-- Live-Auswertung -->
+                <div class="bg-slate-900 text-white rounded-2xl p-3.5 space-y-1.5">
+                    <div class="flex items-center justify-between text-xs">
+                        <span class="text-slate-400">Tatsächliche Ist-Zeit (Netto):</span>
+                        <span id="ae-preview-hours" class="font-extrabold text-emerald-400 text-sm">8,00 Std.</span>
+                    </div>
+                    <div id="ae-preview-diff" class="text-xs text-slate-300"></div>
+                    <div id="ae-preview-warnings" class="space-y-1 pt-1"></div>
+                </div>
+            </div>
+
+            <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
+                <button type="button" onclick="clearActualCell()" class="touch-target px-3 py-2 rounded-xl text-xs font-bold text-red-600 hover:bg-red-100">
+                    Zurücksetzen
+                </button>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="closeActualEditor()" class="touch-target px-4 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700">
+                        Abbrechen
+                    </button>
+                    <button type="button" onclick="saveActualCell()" class="touch-target px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-xs">
+                        ✓ Ist-Zeit speichern
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         MODAL 3: KORREKTUR EINER KI-SCAN-ZELLE
+         ========================================== -->
+    <div id="scan-cell-modal" class="fixed inset-0 bg-slate-900/70 z-50 hidden items-end sm:items-center justify-center sm:p-4 no-print">
+        <div class="bg-white rounded-t-3xl sm:rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-5 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+                <div>
+                    <h4 id="scm-title" class="font-extrabold text-slate-900 text-base">Erkannte Schicht korrigieren</h4>
+                    <p id="scm-subtitle" class="text-xs text-slate-500"></p>
+                </div>
+                <button onclick="closeScanCellModal()" class="touch-target w-9 h-9 rounded-xl text-slate-500 hover:bg-slate-100 font-bold">✕</button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Schichtart</label>
+                    <select id="scm-type" onchange="toggleScmTimes()" class="touch-target w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                        <option value="early">Frühschicht</option>
+                        <option value="day">Tagdienst</option>
+                        <option value="late">Spätschicht</option>
+                        <option value="split">Teildienst</option>
+                        <option value="off">Frei</option>
+                        <option value="vacation">Urlaub</option>
+                        <option value="sick">Krank</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Posten</label>
+                    <select id="scm-station" class="touch-target w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                        <option value="Küchenchef">Küchenchef</option>
+                        <option value="Souschef">Souschef</option>
+                        <option value="Saucier/Passe">Saucier/Passe</option>
+                        <option value="Entremetier">Entremetier</option>
+                        <option value="Gardemanger">Gardemanger</option>
+                        <option value="Patisserie">Patisserie</option>
+                        <option value="Spülküche">Spülküche</option>
+                        <option value="Springer">Springer</option>
+                    </select>
+                </div>
+            </div>
+
+            <div id="scm-times-box" class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2.5">
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Startzeit</label>
+                        <input type="time" id="scm-start1" class="touch-target w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Endzeit</label>
+                        <input type="time" id="scm-end1" class="touch-target w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-sm">
+                    </div>
+                </div>
+                <div id="scm-split-box" class="hidden grid-cols-2 gap-2 pt-2 border-t border-slate-200">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">2. Block Start</label>
+                        <input type="time" id="scm-start2" class="touch-target w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">2. Block Ende</label>
+                        <input type="time" id="scm-end2" class="touch-target w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-sm">
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-2 pt-1">
+                <button onclick="closeScanCellModal()" class="touch-target px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700">Abbrechen</button>
+                <button onclick="saveScanCellModal()" class="touch-target px-5 py-2 rounded-xl bg-amber-500 text-slate-950 text-xs font-extrabold">Übernehmen</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         MODAL 4: TEAM VERWALTEN
+         ========================================== -->
+    <div id="team-modal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-xs z-40 hidden items-end sm:items-center justify-center sm:p-4 no-print">
+        <div class="bg-white rounded-t-3xl sm:rounded-2xl border border-slate-200 shadow-2xl max-w-3xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-900 text-white shrink-0">
+                <div>
+                    <h3 class="text-base sm:text-lg font-extrabold">👥 Küchenbrigade & Team</h3>
+                    <p class="text-xs text-slate-300">Mitarbeiter, Standard-Posten, Wochen-Sollstunden und Überstunden-Übertrag verwalten.</p>
+                </div>
+                <button onclick="closeTeamModal()" class="touch-target w-10 h-10 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 flex items-center justify-center font-bold">✕</button>
+            </div>
+
+            <div class="p-5 overflow-y-auto space-y-5 flex-1">
+                <div class="bg-slate-50 rounded-2xl border border-slate-200 p-4 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h4 id="tf-heading" class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Neues Teammitglied</h4>
+                        <button type="button" id="tf-cancel-btn" onclick="resetTeamForm()" class="hidden text-xs font-bold text-slate-500">Abbrechen</button>
+                    </div>
+                    <input type="hidden" id="tf-id">
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                        <div class="sm:col-span-4">
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Name</label>
+                            <input type="text" id="tf-name" placeholder="z. B. Lukas Hofer" class="touch-target w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm">
+                        </div>
+                        <div class="sm:col-span-4">
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Standard-Posten</label>
+                            <select id="tf-station" class="touch-target w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm">
+                                <option value="Küchenchef">Küchenchef</option>
+                                <option value="Souschef">Souschef</option>
+                                <option value="Saucier/Passe">Saucier/Passe</option>
+                                <option value="Entremetier">Entremetier</option>
+                                <option value="Gardemanger">Gardemanger</option>
+                                <option value="Patisserie">Patisserie</option>
+                                <option value="Spülküche">Spülküche</option>
+                                <option value="Springer">Springer</option>
+                            </select>
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Soll (h/Wo)</label>
+                            <input type="number" id="tf-hours" min="0" max="60" step="0.5" value="40" class="touch-target w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Übertrag (h)</label>
+                            <input type="number" id="tf-carryover" step="0.5" value="0" class="touch-target w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm">
+                        </div>
+                    </div>
+                    <div class="flex justify-end">
+                        <button type="button" onclick="saveTeamMember()" id="tf-save-btn" class="touch-target px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold">
+                            + Hinzufügen
+                        </button>
+                    </div>
+                </div>
+
+                <div id="team-list-container" class="space-y-2.5">
+                    <!-- Mitarbeiterliste -->
+                </div>
+            </div>
+
+            <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex justify-end shrink-0">
+                <button onclick="closeTeamModal()" class="touch-target px-5 py-2 rounded-xl bg-slate-900 text-white text-xs font-extrabold">Fertig</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         MODAL 5: EINSTELLUNGEN, GEMINI API & ANDROID-APP-SETUP
+         ========================================== -->
+    <div id="settings-modal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-xs z-50 hidden items-end sm:items-center justify-center sm:p-4 no-print">
+        <div class="bg-white rounded-t-3xl sm:rounded-2xl border border-slate-200 shadow-2xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-900 text-white shrink-0">
+                <div>
+                    <h3 class="text-base sm:text-lg font-extrabold">⚙️ KI-Verbindung & Android-Installation</h3>
+                    <p class="text-xs text-slate-300">Gemini Vision API-Key verwalten & App am Android-Startbildschirm speichern.</p>
+                </div>
+                <button onclick="closeSettingsModal()" class="touch-target w-10 h-10 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 flex items-center justify-center font-bold">✕</button>
+            </div>
+
+            <div class="p-5 overflow-y-auto space-y-5 flex-1">
+                
+                <!-- 1. Gemini API Key Verwaltung -->
+                <div class="bg-slate-50 rounded-2xl border border-slate-200 p-4 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <h4 class="text-sm font-extrabold text-slate-900">1. Google Gemini API-Key (für Foto-Scanner)</h4>
+                        <span id="settings-key-badge" class="px-2.5 py-0.5 rounded-lg text-[11px] font-extrabold bg-amber-100 text-amber-900">Nicht hinterlegt</span>
+                    </div>
+                    <p class="text-xs text-slate-600">
+                        Unterstützt neue Google AI Studio Schlüssel (<code class="bg-slate-200 px-1 rounded font-bold">AQ....</code>) sowie klassische Schlüssel (<code class="bg-slate-200 px-1 rounded font-bold">AIza...</code>). Der Key wird ausschließlich lokal auf deinem Gerät gespeichert.
+                    </p>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input type="password" id="settings-api-key-input" placeholder="AQ.Ab8RN6... oder AIzaSy..." class="touch-target flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm">
+                        <button type="button" onclick="saveSettingsApiKey()" class="touch-target px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold">
+                            Speichern
+                        </button>
+                        <button type="button" onclick="testGeminiConnection()" id="btn-test-gemini" class="touch-target px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">
+                            Verbindung prüfen
+                        </button>
+                    </div>
+                    <div id="gemini-active-model-info" class="hidden text-[11px] font-semibold text-slate-600"></div>
+                    <div id="gemini-test-result" class="hidden text-xs font-bold p-3 rounded-xl whitespace-pre-line"></div>
+                </div>
+
+                <!-- 2. Android App Installations-Assistent -->
+                <div class="bg-emerald-50/70 rounded-2xl border border-emerald-200 p-4 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <h4 class="text-sm font-extrabold text-emerald-950">2. So speicherst du KüchenPlan AI als App auf deinem Android-Handy</h4>
+                        <span class="px-2 py-0.5 rounded bg-emerald-200 text-emerald-950 text-[10px] font-extrabold shrink-0">PWA-APP</span>
+                    </div>
+
+                    <ol class="space-y-2 text-xs sm:text-sm text-emerald-950 list-decimal list-inside">
+                        <li>Öffne diese Seite auf deinem Android-Smartphone im <strong>Google Chrome Browser</strong>.</li>
+                        <li>Tippe oben rechts in Chrome auf das <strong>Drei-Punkte-Menü (<code class="bg-white px-1.5 py-0.5 rounded border border-emerald-300 font-bold">⋮</code>)</strong>.</li>
+                        <li>Wähle <strong>„App installieren“</strong> oder <strong>„Zum Startbildschirm hinzufügen“</strong>.</li>
+                        <li>Bestätige mit <strong>„Installieren“</strong> – KüchenPlan AI erscheint als echtes App-Icon auf deinem Homescreen und läuft im Vollbildmodus sowie komplett offline.</li>
+                    </ol>
+
+                    <!-- Direkter Android PWA-Installationsbutton (falls Browser beforeinstallprompt unterstützt) -->
+                    <div id="pwa-install-cta-box" class="hidden pt-1">
+                        <button type="button" onclick="triggerNativePwaInstall()" class="touch-target w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold shadow-sm flex items-center justify-center gap-2">
+                            <span>📲</span>
+                            <span>Jetzt direkt auf diesem Android-Gerät installieren</span>
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex justify-end shrink-0">
+                <button onclick="closeSettingsModal()" class="touch-target px-5 py-2 rounded-xl bg-slate-900 text-white text-xs font-extrabold">Schließen</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         MODAL 6: SICHERHEITSABFRAGE MUSTERDATEN LEEREN
+         ========================================== -->
+    <div id="clear-all-modal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-xs z-50 hidden items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-4">
+            <div class="w-12 h-12 rounded-2xl bg-red-100 text-red-600 flex items-center justify-center text-2xl font-bold">⚠️</div>
+            <div>
+                <h3 class="text-lg font-extrabold text-slate-900">Alle Daten & Musterdaten leeren?</h3>
+                <p class="text-xs sm:text-sm text-slate-600 mt-1">
+                    Alle Mitarbeiter, Soll-Dienstpläne und Ist-Zeiten werden unwiderruflich aus diesem Gerät gelöscht. Erstelle vorher bei Bedarf ein JSON-Backup.
+                </p>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button onclick="closeClearAllModal()" class="touch-target px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700">Abbrechen</button>
+                <button onclick="executeClearAllData()" class="touch-target px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold">Ja, alles leeren</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         JAVASCRIPT LOGIK
+         ========================================== -->
+    <script>
+        const STORAGE_KEY = 'kuechenplan_ai_android_v1';
+        const API_KEY_STORAGE = 'kuechenplan_ai_gemini_key';
+        const MODEL_STORAGE_KEY = 'kuechenplan_ai_gemini_model';
+
+        let appState = {
+            employees: [],
+            planned: {}, // "empId_YYYY-MM-DD": { type, station, start1, end1, start2, end2, breakMin, note }
+            actual: {}   // "empId_YYYY-MM-DD": { status, start1, end1, start2, end2, breakMin, note }
+        };
+
+        let activeTab = 'plan'; // 'plan' | 'scanner' | 'actual' | 'summary'
+        let currentMonday = getMondayOfDate(new Date());
+        let selectedMobileDayIdx = getTodayDayIndex(); // 0..6 (Mo..So)
+        let mobileLayoutMode = 'day'; // 'day' | 'matrix'
+
+        // Bearbeitungs-Ziele
+        let editingPlanTarget = null;
+        let editingActualTarget = null;
+
+        // KI-Scanner State
+        let scannerImageObj = null;
+        let scannerRotation = 0;
+        let scannedRowsState = [];
+        let editingScanCellTarget = null;
+
+        // PWA Install Event
+        let deferredInstallPrompt = null;
+
+        // ==========================================
+        // PWA MANIFEST & SVG-APP-ICON REGISTRIEREN
+        // ==========================================
+        function initPwaManifestAndIcon() {
+            const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+                <rect width="512" height="512" rx="112" fill="#0F172A"/>
+                <rect x="44" y="44" width="424" height="424" rx="84" fill="#1E293B" stroke="#F59E0B" stroke-width="14"/>
+                <text x="256" y="295" font-size="220" text-anchor="middle" font-family="sans-serif">🔪</text>
+                <text x="256" y="410" font-size="56" font-weight="bold" fill="#FBBF24" text-anchor="middle" font-family="sans-serif">KÜCHENPLAN</text>
+            </svg>`;
+            const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgIcon);
+
+            const appleLink = document.getElementById('pwa-apple-icon');
+            if (appleLink) appleLink.href = iconUrl;
+
+            const manifest = {
+                name: 'KüchenPlan AI – Dienstplan & Ist-Zeiterfassung',
+                short_name: 'KüchenPlan AI',
+                description: 'Gastronomie-Dienstplanung, KI-Dienstplan-Scanner und Ist-Zeiterfassung für die Küche.',
+                start_url: window.location.href,
+                display: 'standalone',
+                background_color: '#0F172A',
+                theme_color: '#0F172A',
+                orientation: 'any',
+                icons: [
+                    { src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
+                    { src: iconUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
+                ]
+            };
+
+            try {
+                const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+                const manifestUrl = URL.createObjectURL(blob);
+                const linkEl = document.getElementById('pwa-manifest-link');
+                if (linkEl) linkEl.href = manifestUrl;
+            } catch (e) {
+                // Fallback falls Blob-Manifest blockiert ist
+            }
+        }
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            const ctaBox = document.getElementById('pwa-install-cta-box');
+            if (ctaBox) ctaBox.classList.remove('hidden');
+        });
+
+        async function triggerNativePwaInstall() {
+            if (!deferredInstallPrompt) return;
+            deferredInstallPrompt.prompt();
+            const { outcome } = await deferredInstallPrompt.userChoice;
+            if (outcome === 'accepted') {
+                showToast('KüchenPlan AI wird installiert ✓');
+            }
+            deferredInstallPrompt = null;
+            document.getElementById('pwa-install-cta-box').classList.add('hidden');
+        }
+
+        // ==========================================
+        // DATUMS- & ZEIT-HELFER
+        // ==========================================
+        function getMondayOfDate(d) {
+            const copy = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+            const day = copy.getDay();
+            const diff = copy.getDate() - day + (day === 0 ? -6 : 1);
+            return new Date(copy.setDate(diff));
+        }
+
+        function getTodayDayIndex() {
+            const d = new Date().getDay();
+            return d === 0 ? 6 : d - 1;
+        }
+
+        function addDays(dateObj, days) {
+            const copy = new Date(dateObj);
+            copy.setDate(copy.getDate() + days);
+            return copy;
+        }
+
+        function formatDateISO(d) {
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${day}`;
+        }
+
+        function formatDateShort(d) {
+            return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.`;
+        }
+
+        function formatDateFull(d) {
+            return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
+        }
+
+        function getISOWeek(d) {
+            const tmp = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+            const dayNum = tmp.getUTCDay() || 7;
+            tmp.setUTCDate(tmp.getUTCDate() + 4 - dayNum);
+            const yearStart = new Date(Date.UTC(tmp.getUTCFullYear(), 0, 1));
+            return Math.ceil((((tmp - yearStart) / 86400000) + 1) / 7);
+        }
+
+        function timeToMinutes(t) {
+            if (!t || !t.includes(':')) return null;
+            const [h, m] = t.split(':').map(Number);
+            if (isNaN(h) || isNaN(m)) return null;
+            return h * 60 + m;
+        }
+
+        function minutesToTime(totalMin) {
+            const norm = ((totalMin % 1440) + 1440) % 1440;
+            return `${String(Math.floor(norm / 60)).padStart(2, '0')}:${String(norm % 60).padStart(2, '0')}`;
+        }
+
+        function formatHours(val) {
+            return (Number(val) || 0).toFixed(2).replace('.', ',');
+        }
+
+        function formatHoursShort(val) {
+            return (Number(val) || 0).toFixed(1).replace('.', ',');
+        }
+
+        function formatDiff(val) {
+            const n = Number(val) || 0;
+            return `${n > 0.005 ? '+' : ''}${n.toFixed(2).replace('.', ',')}h`;
+        }
+
+        function isPlanWorking(p) {
+            return p && ['early', 'day', 'late', 'split'].includes(p.type);
+        }
+
+        function isActualWorking(a) {
+            return a && ['worked', 'split'].includes(a.status);
+        }
+
+        function calculateGrossMinutes(s1, e1, isSplit, s2, e2) {
+            let total = 0;
+            const mS1 = timeToMinutes(s1);
+            const mE1 = timeToMinutes(e1);
+            if (mS1 !== null && mE1 !== null) {
+                let d1 = mE1 - mS1;
+                if (d1 < 0) d1 += 1440;
+                total += d1;
+            }
+            if (isSplit && s2 && e2) {
+                const mS2 = timeToMinutes(s2);
+                const mE2 = timeToMinutes(e2);
+                if (mS2 !== null && mE2 !== null) {
+                    let d2 = mE2 - mS2;
+                    if (d2 < 0) d2 += 1440;
+                    total += d2;
+                }
+            }
+            return total;
+        }
+
+        function calcPlanNetHours(p) {
+            if (!isPlanWorking(p)) return 0;
+            const gross = calculateGrossMinutes(p.start1, p.end1, p.type === 'split', p.start2, p.end2);
+            return Math.max(0, (gross - (Number(p.breakMin) || 0)) / 60);
+        }
+
+        function calcActualNetHours(a) {
+            if (!isActualWorking(a)) return 0;
+            const gross = calculateGrossMinutes(a.start1, a.end1, a.status === 'split', a.start2, a.end2);
+            return Math.max(0, (gross - (Number(a.breakMin) || 0)) / 60);
+        }
+
+        // Ermittelt maßgebliches Dienstfenster (Ist bevorzugt, sonst Soll) für 11h-AZG-Ruhezeit
+        function getEffectiveBounds(empId, dateStr, overrideEntry = null, overrideKind = null) {
+            let entry = overrideEntry;
+            let kind = overrideKind;
+
+            if (!entry) {
+                if (appState.actual[`${empId}_${dateStr}`]) {
+                    entry = appState.actual[`${empId}_${dateStr}`];
+                    kind = 'actual';
+                } else if (appState.planned[`${empId}_${dateStr}`]) {
+                    entry = appState.planned[`${empId}_${dateStr}`];
+                    kind = 'plan';
+                }
+            }
+            if (!entry) return null;
+            const working = kind === 'actual' ? isActualWorking(entry) : isPlanWorking(entry);
+            if (!working) return null;
+
+            const s1 = timeToMinutes(entry.start1);
+            let e1 = timeToMinutes(entry.end1);
+            if (s1 === null || e1 === null) return null;
+            if (e1 < s1) e1 += 1440;
+
+            let earliestStart = s1;
+            let latestEnd = e1;
+            const isSplit = kind === 'actual' ? entry.status === 'split' : entry.type === 'split';
+            if (isSplit && entry.start2 && entry.end2) {
+                const s2 = timeToMinutes(entry.start2);
+                let e2 = timeToMinutes(entry.end2);
+                if (s2 !== null && e2 !== null) {
+                    if (e2 < s2) e2 += 1440;
+                    latestEnd = Math.max(latestEnd, e2);
+                }
+            }
+            return { earliestStart, latestEnd };
+        }
+
+        function checkAzgRestWarning(empId, dateObj, overrideEntry = null, overrideKind = null) {
+            const curr = getEffectiveBounds(empId, formatDateISO(dateObj), overrideEntry, overrideKind);
+            if (!curr) return null;
+            const prev = getEffectiveBounds(empId, formatDateISO(addDays(dateObj, -1)));
+            if (!prev) return null;
+
+            const restMin = (1440 - prev.latestEnd) + curr.earliestStart;
+            const restHours = restMin / 60;
+            if (restHours < 11) {
+                return `⚠️ Ruhezeit ${restHours.toFixed(1).replace('.', ',')}h < 11h`;
+            }
+            return null;
+        }
+
+        // ==========================================
+        // ÖSTERREICHISCHE GASTRO-BEISPIELDATEN
+        // ==========================================
+        function seedAustrianDemoData() {
+            const mon = getMondayOfDate(new Date());
+            const d = (offset) => formatDateISO(addDays(mon, offset));
+
+            appState.employees = [
+                { id: 'emp-1', name: 'Thomas Berger', station: 'Küchenchef', weeklyHours: 40, carryover: 4.0 },
+                { id: 'emp-2', name: 'Markus Leitner', station: 'Souschef', weeklyHours: 40, carryover: 2.5 },
+                { id: 'emp-3', name: 'Elena Novak', station: 'Entremetier', weeklyHours: 40, carryover: -1.0 },
+                { id: 'emp-4', name: 'Tobias Gruber', station: 'Gardemanger', weeklyHours: 30, carryover: 1.5 }
+            ];
+
+            appState.planned = {
+                // Thomas Berger (Küchenchef)
+                [`emp-1_${d(0)}`]: { type: 'day', station: 'Küchenchef', start1: '09:00', end1: '17:30', start2: '', end2: '', breakMin: 30, note: 'Wochenbestellung' },
+                [`emp-1_${d(1)}`]: { type: 'day', station: 'Küchenchef', start1: '10:00', end1: '18:30', start2: '', end2: '', breakMin: 30, note: '' },
+                [`emp-1_${d(2)}`]: { type: 'off', station: 'Küchenchef', start1: '', end1: '', start2: '', end2: '', breakMin: 0, note: '' },
+                [`emp-1_${d(3)}`]: { type: 'late', station: 'Saucier/Passe', start1: '14:00', end1: '22:30', start2: '', end2: '', breakMin: 30, note: '' },
+                [`emp-1_${d(4)}`]: { type: 'split', station: 'Saucier/Passe', start1: '10:00', end1: '14:00', start2: '17:30', end2: '21:30', breakMin: 30, note: 'Abendgeschäft' },
+                [`emp-1_${d(5)}`]: { type: 'late', station: 'Saucier/Passe', start1: '14:00', end1: '22:30', start2: '', end2: '', breakMin: 30, note: '' },
+                [`emp-1_${d(6)}`]: { type: 'off', station: 'Küchenchef', start1: '', end1: '', start2: '', end2: '', breakMin: 0, note: '' },
+
+                // Markus Leitner (Souschef) – inkl. 8,0h Ruhezeit-Demo zwischen Di 22:30 und Mi 06:30
+                [`emp-2_${d(0)}`]: { type: 'early', station: 'Souschef', start1: '06:30', end1: '15:00', start2: '', end2: '', breakMin: 30, note: 'Mise en Place' },
+                [`emp-2_${d(1)}`]: { type: 'late', station: 'Souschef', start1: '14:00', end1: '22:30', start2: '', end2: '', breakMin: 30, note: '' },
+                [`emp-2_${d(2)}`]: { type: 'early', station: 'Souschef', start1: '06:30', end1: '15:00', start2: '', end2: '', breakMin: 30, note: 'Frühstücks-Check' },
+                [`emp-2_${d(3)}`]: { type: 'day', station: 'Souschef', start1: '10:00', end1: '18:30', start2: '', end2: '', breakMin: 30, note: '' },
+                [`emp-2_${d(4)}`]: { type: 'off', station: 'Souschef', start1: '', end1: '', start2: '', end2: '', breakMin: 0, note: '' },
+                [`emp-2_${d(5)}`]: { type: 'split', station: 'Souschef', start1: '10:00', end1: '14:00', start2: '17:30', end2: '21:30', breakMin: 30, note: '' },
+                [`emp-2_${d(6)}`]: { type: 'day', station: 'Saucier/Passe', start1: '11:00', end1: '19:30', start2: '', end2: '', breakMin: 30, note: '' },
+
+                // Elena Novak
+                [`emp-3_${d(0)}`]: { type: 'off', station: 'Entremetier', start1: '', end1: '', start2: '', end2: '', breakMin: 0, note: '' },
+                [`emp-3_${d(1)}`]: { type: 'early', station: 'Entremetier', start1: '08:00', end1: '16:30', start2: '', end2: '', breakMin: 30, note: '' },
+                [`emp-3_${d(2)}`]: { type: 'day', station: 'Entremetier', start1: '11:00', end1: '19:30', start2: '', end2: '', breakMin: 30, note: '' },
+                [`emp-3_${d(3)}`]: { type: 'day', station: 'Entremetier', start1: '11:00', end1: '19:30', start2: '', end2: '', breakMin: 30, note: '' },
+                [`emp-3_${d(4)}`]: { type: 'late', station: 'Entremetier', start1: '14:00', end1: '22:30', start2: '', end2: '', breakMin: 30, note: '' },
+                [`emp-3_${d(5)}`]: { type: 'off', station: 'Entremetier', start1: '', end1: '', start2: '', end2: '', breakMin: 0, note: '' },
+                [`emp-3_${d(6)}`]: { type: 'day', station: 'Entremetier', start1: '10:30', end1: '19:00', start2: '', end2: '', breakMin: 30, note: '' },
+
+                // Tobias Gruber
+                [`emp-4_${d(0)}`]: { type: 'early', station: 'Gardemanger', start1: '06:30', end1: '14:30', start2: '', end2: '', breakMin: 30, note: '' },
+                [`emp-4_${d(1)}`]: { type: 'off', station: 'Gardemanger', start1: '', end1: '', start2: '', end2: '', breakMin: 0, note: '' },
+                [`emp-4_${d(2)}`]: { type: 'early', station: 'Gardemanger', start1: '06:30', end1: '14:30', start2: '', end2: '', breakMin: 30, note: '' },
+                [`emp-4_${d(3)}`]: { type: 'vacation', station: 'Gardemanger', start1: '', end1: '', start2: '', end2: '', breakMin: 0, note: '' },
+                [`emp-4_${d(4)}`]: { type: 'early', station: 'Gardemanger', start1: '07:00', end1: '15:00', start2: '', end2: '', breakMin: 30, note: '' },
+                [`emp-4_${d(5)}`]: { type: 'early', station: 'Patisserie', start1: '08:00', end1: '16:00', start2: '', end2: '', breakMin: 30, note: '' },
+                [`emp-4_${d(6)}`]: { type: 'off', station: 'Gardemanger', start1: '', end1: '', start2: '', end2: '', breakMin: 0, note: '' }
+            };
+
+            appState.actual = {
+                [`emp-1_${d(0)}`]: { status: 'worked', start1: '09:00', end1: '18:00', start2: '', end2: '', breakMin: 30, note: 'Lieferantenabnahme (+30m)' },
+                [`emp-2_${d(0)}`]: { status: 'worked', start1: '06:30', end1: '15:00', start2: '', end2: '', breakMin: 30, note: 'Wie geplant' }
+            };
+
+            saveState();
+        }
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    appState.employees = parsed.employees || [];
+                    appState.planned = parsed.planned || {};
+                    appState.actual = parsed.actual || {};
+                } else {
+                    seedAustrianDemoData();
+                }
+            } catch (e) {
+                seedAustrianDemoData();
+            }
+            updateApiKeyStatusUi();
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            } catch (e) {
+                showToast('Speicherfehler im Browser.', 'error');
+            }
+        }
+
+        function getStoredApiKey() {
+            return (localStorage.getItem(API_KEY_STORAGE) || '').trim();
+        }
+
+        function getStoredModel() {
+            return (localStorage.getItem(MODEL_STORAGE_KEY) || '').trim();
+        }
+
+        function updateApiKeyStatusUi() {
+            const key = getStoredApiKey();
+            const storedModel = getStoredModel();
+            const hasKey = Boolean(key);
+
+            const pill = document.getElementById('ai-status-pill');
+            const dot = document.getElementById('ai-status-dot');
+            const label = document.getElementById('ai-status-label');
+            const banner = document.getElementById('scanner-no-key-banner');
+            const settingsBadge = document.getElementById('settings-key-badge');
+            const settingsInput = document.getElementById('settings-api-key-input');
+            const modelInfoEl = document.getElementById('gemini-active-model-info');
+
+            if (hasKey) {
+                pill.className = 'touch-target px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition-colors bg-emerald-500/15 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/25';
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+                label.textContent = storedModel ? storedModel.replace(/^models\//, '') : 'KI bereit';
+                if (banner) banner.classList.add('hidden');
+                if (settingsBadge) {
+                    settingsBadge.className = 'px-2.5 py-0.5 rounded-lg text-[11px] font-extrabold bg-emerald-100 text-emerald-900';
+                    settingsBadge.textContent = key.startsWith('AQ.') ? 'AQ.-Key hinterlegt ✓' : 'Key hinterlegt ✓';
+                }
+                if (settingsInput && !settingsInput.value) settingsInput.value = key;
+                if (modelInfoEl) {
+                    if (storedModel) {
+                        modelInfoEl.textContent = `Gespeichertes Modell: ${storedModel}`;
+                        modelInfoEl.classList.remove('hidden');
+                    } else {
+                        modelInfoEl.classList.add('hidden');
+                    }
+                }
+            } else {
+                pill.className = 'touch-target px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition-colors bg-amber-500/15 border-amber-500/40 text-amber-300 hover:bg-amber-500/25';
+                dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+                label.textContent = 'API-Key fehlt';
+                if (banner) banner.classList.remove('hidden');
+                if (settingsBadge) {
+                    settingsBadge.className = 'px-2.5 py-0.5 rounded-lg text-[11px] font-extrabold bg-amber-100 text-amber-900';
+                    settingsBadge.textContent = 'Nicht hinterlegt';
+                }
+                if (modelInfoEl) modelInfoEl.classList.add('hidden');
+            }
+        }
+
+        // ==========================================
+        // GEMINI VISION KI-SCANNER & MODELL-ERKENNUNG
+        // ==========================================
+        function normalizeApiKey(raw) {
+            return (raw || '').replace(/\s+/g, '').trim();
+        }
+
+        function pickBestGeminiModel(modelsList) {
+            const candidates = (modelsList || []).filter(m =>
+                m &&
+                typeof m.name === 'string' &&
+                Array.isArray(m.supportedGenerationMethods) &&
+                m.supportedGenerationMethods.includes('generateContent') &&
+                m.name.toLowerCase().includes('gemini') &&
+                !m.name.toLowerCase().includes('embedding') &&
+                !m.name.toLowerCase().includes('tts') &&
+                !m.name.toLowerCase().includes('image')
+            );
+
+            if (candidates.length === 0) return null;
+
+            const preferredOrder = [
+                'gemini-3.8-flash',
+                'gemini-3.5-flash',
+                'gemini-3.0-flash',
+                'gemini-3-flash',
+                'gemini-2.5-flash',
+                'gemini-2.0-flash',
+                'flash'
+            ];
+
+            for (const pref of preferredOrder) {
+                const match = candidates.find(m => m.name.toLowerCase().includes(pref));
+                if (match) return match.name;
+            }
+            return candidates[0].name;
+        }
+
+        async function discoverAndVerifyGeminiModel(apiKey) {
+            const modelsUrl = 'https://generativelanguage.googleapis.com/v1beta/models';
+            const res = await fetch(modelsUrl, {
+                method: 'GET',
+                headers: {
+                    'x-goog-api-key': apiKey
+                }
+            });
+
+            if (!res.ok) {
+                let apiMsg = '';
+                try {
+                    const errJson = await res.json();
+                    apiMsg = errJson?.error?.message || '';
+                } catch (_) {
+                    apiMsg = await res.text().catch(() => '');
+                }
+                const err = new Error(apiMsg || `HTTP ${res.status}`);
+                err.status = res.status;
+                err.apiMessage = apiMsg;
+                throw err;
+            }
+
+            const data = await res.json();
+            const bestModel = pickBestGeminiModel(data.models);
+            if (!bestModel) {
+                const err = new Error('Für diesen API-Schlüssel wurde kein unterstütztes Gemini-generateContent-Modell gefunden.');
+                err.status = 404;
+                err.apiMessage = err.message;
+                throw err;
+            }
+
+            localStorage.setItem(MODEL_STORAGE_KEY, bestModel);
+            return bestModel;
+        }
+
+        function formatGeminiError(err) {
+            const status = err?.status;
+            const rawMsg = err?.apiMessage || err?.message || 'Unbekannter Fehler';
+
+            if (!status && (rawMsg.includes('Failed to fetch') || rawMsg.includes('NetworkError') || rawMsg.includes('Load failed'))) {
+                return `Netzwerk- oder Sandbox-Blockade (${rawMsg}).\nHinweis: Falls du die App gerade noch im Chat-Vorschaufenster testest, blockiert die Browser-Sandbox den Zugriff auf Google. Speichere die HTML-Datei ab und öffne sie direkt im Chrome-Browser.`;
+            }
+
+            let hint = '';
+            if (status === 400) {
+                hint = 'Bitte prüfe, ob der API-Key vollständig und ohne abgeschnittene Zeichen kopiert wurde.';
+            } else if (status === 401 || status === 403) {
+                hint = 'Zugriff verweigert: Prüfe in Google AI Studio, ob der Schlüssel aktiv ist, die Generative Language API im Projekt aktiviert ist und keine IP-/Website-Sperre gesetzt wurde.';
+            } else if (status === 404) {
+                hint = 'Kein passendes Gemini-Modell unter diesem Endpunkt gefunden.';
+            } else if (status === 429) {
+                hint = 'Ratenbegrenzung erreicht – bitte kurz warten und erneut versuchen.';
+            }
+
+            return `Fehler HTTP ${status || 'N/A'}: ${rawMsg}${hint ? '\nHinweis: ' + hint : ''}`;
+        }
+
+        function saveQuickApiKey() {
+            const val = normalizeApiKey(document.getElementById('quick-api-key-input').value);
+            if (!val) {
+                showToast('Bitte einen gültigen API-Key (AQ.... oder AIza...) einfügen.', 'error');
+                return;
+            }
+            localStorage.setItem(API_KEY_STORAGE, val);
+            localStorage.removeItem(MODEL_STORAGE_KEY);
+            updateApiKeyStatusUi();
+            showToast('Gemini API-Key gespeichert ✓');
+        }
+
+        function handleScannerImageSelect(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    scannerImageObj = img;
+                    scannerRotation = 0;
+                    document.getElementById('scanner-image-box').classList.remove('hidden');
+                    document.getElementById('scanner-results-box').classList.add('hidden');
+                    renderScannerPreviewCanvas(1600);
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+            event.target.value = '';
+        }
+
+        function rotateScannerImage(deg) {
+            if (!scannerImageObj) return;
+            scannerRotation = (scannerRotation + deg + 360) % 360;
+            renderScannerPreviewCanvas(1600);
+        }
+
+        function renderScannerPreviewCanvas(maxWidth = 1600) {
+            if (!scannerImageObj) return null;
+            const canvas = document.getElementById('scanner-preview-canvas');
+            const ctx = canvas.getContext('2d');
+
+            const swapped = scannerRotation === 90 || scannerRotation === 270;
+            let w = swapped ? scannerImageObj.height : scannerImageObj.width;
+            let h = swapped ? scannerImageObj.width : scannerImageObj.height;
+
+            if (w > maxWidth) {
+                const ratio = maxWidth / w;
+                w = Math.round(w * ratio);
+                h = Math.round(h * ratio);
+            }
+
+            canvas.width = w;
+            canvas.height = h;
+
+            ctx.save();
+            ctx.clearRect(0, 0, w, h);
+            ctx.translate(w / 2, h / 2);
+            ctx.rotate((scannerRotation * Math.PI) / 180);
+            const dw = swapped ? h : w;
+            const dh = swapped ? w : h;
+            ctx.drawImage(scannerImageObj, -dw / 2, -dh / 2, dw, dh);
+            ctx.restore();
+
+            return canvas.toDataURL('image/jpeg', 0.86).split(',')[1];
+        }
+
+        async function analyzeImageWithGemini() {
+            if (!scannerImageObj) {
+                showToast('Bitte zuerst ein Dienstplan-Foto aufnehmen oder auswählen.', 'error');
+                return;
+            }
+            const apiKey = normalizeApiKey(getStoredApiKey());
+            if (!apiKey) {
+                showToast('Bitte zuerst deinen Gemini API-Key eingeben oder den Beispiel-Scan nutzen.', 'error');
+                return;
+            }
+
+            const base64Jpeg = renderScannerPreviewCanvas(1600);
+            const loader = document.getElementById('scanner-loading-box');
+            const resultsBox = document.getElementById('scanner-results-box');
+            const btn = document.getElementById('btn-run-gemini-vision');
+
+            loader.classList.remove('hidden');
+            resultsBox.classList.add('hidden');
+            btn.disabled = true;
+
+            const systemPrompt = `Du bist ein hochpräziser Dienstplan-Scanner für Gastronomie-Küchen.
+Analysiere das Foto des Dienstplans und extrahiere jede Mitarbeiterzeile für Montag (dayIndex 0) bis Sonntag (dayIndex 6).
+Regeln:
+- type muss exakt einer dieser Werte sein: "early", "day", "late", "split", "off", "vacation", "sick".
+- start1, end1, start2, end2 im 24h-Format "HH:MM" (bei Frei/Urlaub/Krank leer lassen).
+- breakMin als geschätzte Pause in Minuten (Standard 30 bei über 6 Stunden Dienst, sonst 0).
+- station: erkannter Küchenposten (Küchenchef, Souschef, Saucier/Passe, Entremetier, Gardemanger, Patisserie, Spülküche oder Springer).
+- uncertain: true setzen, falls Handschrift, Zahlen oder Kürzel schwer lesbar sind, sonst false.`;
+
+            const payload = {
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                contents: [{
+                    role: 'user',
+                    parts: [
+                        { text: 'Zerlege diesen Dienstplan in ein strukturiertes JSON-Array nach dem Schema.' },
+                        { inlineData: { mimeType: 'image/jpeg', data: base64Jpeg } }
+                    ]
+                }],
+                generationConfig: {
+                    responseMimeType: 'application/json',
+                    responseSchema: {
+                        type: 'ARRAY',
+                        items: {
+                            type: 'OBJECT',
+                            properties: {
+                                employeeName: { type: 'STRING' },
+                                detectedStation: { type: 'STRING' },
+                                days: {
+                                    type: 'ARRAY',
+                                    items: {
+                                        type: 'OBJECT',
+                                        properties: {
+                                            dayIndex: { type: 'INTEGER' },
+                                            type: { type: 'STRING' },
+                                            start1: { type: 'STRING' },
+                                            end1: { type: 'STRING' },
+                                            start2: { type: 'STRING' },
+                                            end2: { type: 'STRING' },
+                                            breakMin: { type: 'INTEGER' },
+                                            station: { type: 'STRING' },
+                                            uncertain: { type: 'BOOLEAN' }
+                                        },
+                                        required: ['dayIndex', 'type', 'start1', 'end1', 'start2', 'end2', 'breakMin', 'station', 'uncertain']
+                                    }
+                                }
+                            },
+                            required: ['employeeName', 'detectedStation', 'days']
+                        }
+                    }
+                }
+            };
+
+            try {
+                let modelName = getStoredModel();
+                if (!modelName) {
+                    modelName = await discoverAndVerifyGeminiModel(apiKey);
+                    updateApiKeyStatusUi();
+                }
+
+                const cleanModelPath = modelName.startsWith('models/') ? modelName : `models/${modelName}`;
+                const endpoint = `https://generativelanguage.googleapis.com/v1beta/${cleanModelPath}:generateContent`;
+
+                let response = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'x-goog-api-key': apiKey
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                // Falls das gespeicherte Modell veraltet ist (404), einmalig neu ermitteln und wiederholen
+                if (response.status === 404) {
+                    modelName = await discoverAndVerifyGeminiModel(apiKey);
+                    updateApiKeyStatusUi();
+                    const retryPath = modelName.startsWith('models/') ? modelName : `models/${modelName}`;
+                    response = await fetch(`https://generativelanguage.googleapis.com/v1beta/${retryPath}:generateContent`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'x-goog-api-key': apiKey
+                        },
+                        body: JSON.stringify(payload)
+                    });
+                }
+
+                if (!response.ok) {
+                    let apiMsg = '';
+                    try {
+                        const errJson = await response.json();
+                        apiMsg = errJson?.error?.message || '';
+                    } catch (_) {
+                        apiMsg = await response.text().catch(() => '');
+                    }
+                    const err = new Error(apiMsg || `HTTP ${response.status}`);
+                    err.status = response.status;
+                    err.apiMessage = apiMsg;
+                    throw err;
+                }
+
+                const data = await response.json();
+                const jsonText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (!jsonText) throw new Error('Leere KI-Antwort vom Modell erhalten.');
+
+                const parsedRows = JSON.parse(jsonText);
+                buildScannerPreviewTable(parsedRows);
+                showToast(`${parsedRows.length} Mitarbeiterzeilen mit ${modelName} erkannt ✓`);
+            } catch (err) {
+                showToast(formatGeminiError(err), 'error');
+            } finally {
+                loader.classList.add('hidden');
+                btn.disabled = false;
+            }
+        }
+
+        function runSimulatedPhotoScan() {
+            // Erstellt ein realistisches Demo-Dienstplanfoto auf dem Canvas
+            const c = document.createElement('canvas');
+            c.width = 1120;
+            c.height = 460;
+            const ctx = c.getContext('2d');
+
+            ctx.fillStyle = '#FFFDF9';
+            ctx.fillRect(0, 0, 1120, 460);
+            ctx.fillStyle = '#0F172A';
+            ctx.font = 'bold 22px sans-serif';
+            ctx.fillText('KÜCHEN-DIENSTPLAN (AUSHANG)', 30, 44);
+
+            const headers = ['Mitarbeiter', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+            const demoLines = [
+                ['Berger Th. (KC)', '09:00-17:30', '10:00-18:30', 'FREI', '14:00-22:30', 'TD 10-14/17:30-21:30', '14:00-22:30', 'FREI'],
+                ['Leitner M. (SC)', '06:30-15:00', '14:00-22:30', '06:30-15:00?', '10:00-18:30', 'FREI', 'TD 10-14/17:30-21:30', '11:00-19:30'],
+                ['Novak Elena', 'FREI', '08:00-16:30', '11:00-19:30', '11:00-19:30', '14:00-22:30?', 'FREI', '10:30-19:00'],
+                ['Gruber Tobias', '06:30-14:30', 'FREI', '06:30-14:30', 'U', '07:00-15:00', '08:00-16:00', 'FREI']
+            ];
+
+            ctx.fillStyle = '#E2E8F0';
+            ctx.fillRect(30, 70, 1060, 38);
+            ctx.strokeStyle = '#94A3B8';
+            ctx.strokeRect(30, 70, 1060, 38);
+            ctx.fillStyle = '#0F172A';
+            ctx.font = 'bold 13px sans-serif';
+            headers.forEach((h, i) => ctx.fillText(h, i === 0 ? 40 : 210 + (i - 1) * 125, 94));
+
+            demoLines.forEach((row, rIdx) => {
+                const y = 108 + rIdx * 76;
+                ctx.strokeRect(30, y, 1060, 76);
+                row.forEach((txt, cIdx) => {
+                    ctx.font = cIdx === 0 ? 'bold 13px sans-serif' : '11px monospace';
+                    ctx.fillStyle = txt.includes('?') ? '#B45309' : '#1E293B';
+                    ctx.fillText(txt, cIdx === 0 ? 40 : 210 + (cIdx - 1) * 125, y + 42);
+                });
+            });
+
+            const img = new Image();
+            img.onload = function() {
+                scannerImageObj = img;
+                scannerRotation = 0;
+                document.getElementById('scanner-image-box').classList.remove('hidden');
+                renderScannerPreviewCanvas(1600);
+
+                const simulatedAiOutput = [
+                    {
+                        employeeName: 'Berger Th. (KC)',
+                        detectedStation: 'Küchenchef',
+                        days: [
+                            { dayIndex: 0, type: 'day', start1: '09:00', end1: '17:30', start2: '', end2: '', breakMin: 30, station: 'Küchenchef', uncertain: false },
+                            { dayIndex: 1, type: 'day', start1: '10:00', end1: '18:30', start2: '', end2: '', breakMin: 30, station: 'Küchenchef', uncertain: false },
+                            { dayIndex: 2, type: 'off', start1: '', end1: '', start2: '', end2: '', breakMin: 0, station: 'Küchenchef', uncertain: false },
+                            { dayIndex: 3, type: 'late', start1: '14:00', end1: '22:30', start2: '', end2: '', breakMin: 30, station: 'Saucier/Passe', uncertain: false },
+                            { dayIndex: 4, type: 'split', start1: '10:00', end1: '14:00', start2: '17:30', end2: '21:30', breakMin: 30, station: 'Saucier/Passe', uncertain: false },
+                            { dayIndex: 5, type: 'late', start1: '14:00', end1: '22:30', start2: '', end2: '', breakMin: 30, station: 'Saucier/Passe', uncertain: false },
+                            { dayIndex: 6, type: 'off', start1: '', end1: '', start2: '', end2: '', breakMin: 0, station: 'Küchenchef', uncertain: false }
+                        ]
+                    },
+                    {
+                        employeeName: 'Leitner M. (SC)',
+                        detectedStation: 'Souschef',
+                        days: [
+                            { dayIndex: 0, type: 'early', start1: '06:30', end1: '15:00', start2: '', end2: '', breakMin: 30, station: 'Souschef', uncertain: false },
+                            { dayIndex: 1, type: 'late', start1: '14:00', end1: '22:30', start2: '', end2: '', breakMin: 30, station: 'Souschef', uncertain: false },
+                            { dayIndex: 2, type: 'early', start1: '06:30', end1: '15:00', start2: '', end2: '', breakMin: 30, station: 'Souschef', uncertain: true },
+                            { dayIndex: 3, type: 'day', start1: '10:00', end1: '18:30', start2: '', end2: '', breakMin: 30, station: 'Souschef', uncertain: false },
+                            { dayIndex: 4, type: 'off', start1: '', end1: '', start2: '', end2: '', breakMin: 0, station: 'Souschef', uncertain: false },
+                            { dayIndex: 5, type: 'split', start1: '10:00', end1: '14:00', start2: '17:30', end2: '21:30', breakMin: 30, station: 'Souschef', uncertain: false },
+                            { dayIndex: 6, type: 'day', start1: '11:00', end1: '19:30', start2: '', end2: '', breakMin: 30, station: 'Saucier/Passe', uncertain: false }
+                        ]
+                    },
+                    {
+                        employeeName: 'Novak Elena',
+                        detectedStation: 'Entremetier',
+                        days: [
+                            { dayIndex: 0, type: 'off', start1: '', end1: '', start2: '', end2: '', breakMin: 0, station: 'Entremetier', uncertain: false },
+                            { dayIndex: 1, type: 'early', start1: '08:00', end1: '16:30', start2: '', end2: '', breakMin: 30, station: 'Entremetier', uncertain: false },
+                            { dayIndex: 2, type: 'day', start1: '11:00', end1: '19:30', start2: '', end2: '', breakMin: 30, station: 'Entremetier', uncertain: false },
+                            { dayIndex: 3, type: 'day', start1: '11:00', end1: '19:30', start2: '', end2: '', breakMin: 30, station: 'Entremetier', uncertain: false },
+                            { dayIndex: 4, type: 'late', start1: '14:00', end1: '22:30', start2: '', end2: '', breakMin: 30, station: 'Entremetier', uncertain: true },
+                            { dayIndex: 5, type: 'off', start1: '', end1: '', start2: '', end2: '', breakMin: 0, station: 'Entremetier', uncertain: false },
+                            { dayIndex: 6, type: 'day', start1: '10:30', end1: '19:00', start2: '', end2: '', breakMin: 30, station: 'Entremetier', uncertain: false }
+                        ]
+                    },
+                    {
+                        employeeName: 'Gruber Tobias',
+                        detectedStation: 'Gardemanger',
+                        days: [
+                            { dayIndex: 0, type: 'early', start1: '06:30', end1: '14:30', start2: '', end2: '', breakMin: 30, station: 'Gardemanger', uncertain: false },
+                            { dayIndex: 1, type: 'off', start1: '', end1: '', start2: '', end2: '', breakMin: 0, station: 'Gardemanger', uncertain: false },
+                            { dayIndex: 2, type: 'early', start1: '06:30', end1: '14:30', start2: '', end2: '', breakMin: 30, station: 'Gardemanger', uncertain: false },
+                            { dayIndex: 3, type: 'vacation', start1: '', end1: '', start2: '', end2: '', breakMin: 0, station: 'Gardemanger', uncertain: false },
+                            { dayIndex: 4, type: 'early', start1: '07:00', end1: '15:00', start2: '', end2: '', breakMin: 30, station: 'Gardemanger', uncertain: false },
+                            { dayIndex: 5, type: 'early', start1: '08:00', end1: '16:00', start2: '', end2: '', breakMin: 30, station: 'Patisserie', uncertain: false },
+                            { dayIndex: 6, type: 'off', start1: '', end1: '', start2: '', end2: '', breakMin: 0, station: 'Gardemanger', uncertain: false }
+                        ]
+                    }
+                ];
+
+                buildScannerPreviewTable(simulatedAiOutput);
+                showToast('Beispiel-Scan abgeschlossen! Gelbe Felder markieren unsichere Stellen.');
+            };
+            img.src = c.toDataURL('image/png');
+        }
+
+        function matchEmployeeByName(rawName) {
+            const lower = (rawName || '').toLowerCase();
+            for (const emp of appState.employees) {
+                const parts = emp.name.toLowerCase().split(/\s+/);
+                if (parts.some(p => p.length >= 3 && lower.includes(p))) return emp.id;
+            }
+            return 'NEW';
+        }
+
+        function buildScannerPreviewTable(aiRows) {
+            scannedRowsState = aiRows.map(r => {
+                const days = Array.from({ length: 7 }, (_, i) => {
+                    const cell = (r.days || []).find(x => x.dayIndex === i) || (r.days || [])[i];
+                    if (!cell) return { type: 'off', start1: '', end1: '', start2: '', end2: '', breakMin: 0, station: r.detectedStation || 'Springer', uncertain: false };
+                    const valid = ['early', 'day', 'late', 'split', 'off', 'vacation', 'sick'];
+                    return {
+                        type: valid.includes(cell.type) ? cell.type : 'day',
+                        start1: cell.start1 || '',
+                        end1: cell.end1 || '',
+                        start2: cell.start2 || '',
+                        end2: cell.end2 || '',
+                        breakMin: Number(cell.breakMin) || 0,
+                        station: cell.station || r.detectedStation || 'Springer',
+                        uncertain: Boolean(cell.uncertain)
+                    };
+                });
+
+                return {
+                    rawName: r.employeeName || 'Unbekannt',
+                    targetEmpId: matchEmployeeByName(r.employeeName),
+                    detectedStation: r.detectedStation || 'Springer',
+                    days
+                };
+            });
+
+            renderScannerResultsTable();
+            document.getElementById('scanner-results-box').classList.remove('hidden');
+        }
+
+        function renderScannerResultsTable() {
+            const tbody = document.getElementById('scanner-results-tbody');
+            tbody.innerHTML = scannedRowsState.map((row, rIdx) => {
+                const options = appState.employees.map(e => `<option value="${e.id}" ${row.targetEmpId === e.id ? 'selected' : ''}>→ ${escapeHtml(e.name)}</option>`).join('');
+                const tds = row.days.map((c, dIdx) => {
+                    const work = isPlanWorking(c);
+                    const timeTxt = work ? `${c.start1}–${c.end1}${c.type === 'split' && c.start2 ? ` / ${c.start2}–${c.end2}` : ''}` : getPlanLabel(c.type);
+                    const cls = c.uncertain
+                        ? 'bg-amber-100 border-amber-400 text-amber-950 ring-1 ring-amber-400'
+                        : getPlanColors(c.type).box;
+                    return `
+                        <td onclick="openScanCellModal(${rIdx}, ${dIdx})" class="p-1.5 cursor-pointer align-top">
+                            <div class="rounded-xl border p-2 text-center ${cls}">
+                                <div class="font-extrabold text-[11px]">${escapeHtml(getPlanLabel(c.type))}</div>
+                                ${work ? `<div class="text-[10px] font-mono mt-0.5">${escapeHtml(timeTxt)}</div>` : ''}
+                                ${c.uncertain ? `<div class="text-[10px] font-extrabold text-amber-800 mt-0.5">⚠️ Prüfen</div>` : ''}
+                            </div>
+                        </td>
+                    `;
+                }).join('');
+
+                return `
+                    <tr>
+                        <td class="p-2.5 bg-slate-50 border-r border-slate-200 align-top">
+                            <div class="font-extrabold text-slate-900 text-xs mb-1">„${escapeHtml(row.rawName)}“</div>
+                            <select onchange="scannedRowsState[${rIdx}].targetEmpId = this.value" class="touch-target w-full rounded-xl border border-slate-300 bg-white px-2 py-1 text-xs font-bold">
+                                ${options}
+                                <option value="NEW" ${row.targetEmpId === 'NEW' ? 'selected' : ''}>+ Neu im Team anlegen</option>
+                                <option value="SKIP" ${row.targetEmpId === 'SKIP' ? 'selected' : ''}>✕ Ignorieren</option>
+                            </select>
+                        </td>
+                        ${tds}
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function openScanCellModal(rowIdx, dayIdx) {
+            editingScanCellTarget = { rowIdx, dayIdx };
+            const row = scannedRowsState[rowIdx];
+            const c = row.days[dayIdx];
+            const dayNames = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
+
+            document.getElementById('scm-title').textContent = `${row.rawName} – ${dayNames[dayIdx]}`;
+            document.getElementById('scm-subtitle').textContent = c.uncertain ? '⚠️ Unsichere KI-Erkennung – bitte prüfen' : 'Schicht anpassen';
+            document.getElementById('scm-type').value = c.type;
+            document.getElementById('scm-station').value = c.station || 'Springer';
+            document.getElementById('scm-start1').value = c.start1 || '08:00';
+            document.getElementById('scm-end1').value = c.end1 || '16:30';
+            document.getElementById('scm-start2').value = c.start2 || '17:30';
+            document.getElementById('scm-end2').value = c.end2 || '21:30';
+            toggleScmTimes();
+
+            const m = document.getElementById('scan-cell-modal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        }
+
+        function closeScanCellModal() {
+            const m = document.getElementById('scan-cell-modal');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+            editingScanCellTarget = null;
+        }
+
+        function toggleScmTimes() {
+            const t = document.getElementById('scm-type').value;
+            const work = ['early', 'day', 'late', 'split'].includes(t);
+            document.getElementById('scm-times-box').classList.toggle('hidden', !work);
+            const sb = document.getElementById('scm-split-box');
+            if (t === 'split') {
+                sb.classList.remove('hidden');
+                sb.classList.add('grid');
+            } else {
+                sb.classList.add('hidden');
+                sb.classList.remove('grid');
+            }
+        }
+
+        function saveScanCellModal() {
+            if (!editingScanCellTarget) return;
+            const { rowIdx, dayIdx } = editingScanCellTarget;
+            const t = document.getElementById('scm-type').value;
+            scannedRowsState[rowIdx].days[dayIdx] = {
+                type: t,
+                station: document.getElementById('scm-station').value,
+                start1: document.getElementById('scm-start1').value,
+                end1: document.getElementById('scm-end1').value,
+                start2: t === 'split' ? document.getElementById('scm-start2').value : '',
+                end2: t === 'split' ? document.getElementById('scm-end2').value : '',
+                breakMin: ['early', 'day', 'late', 'split'].includes(t) ? 30 : 0,
+                uncertain: false
+            };
+            closeScanCellModal();
+            renderScannerResultsTable();
+        }
+
+        function applyScannedDataToSchedule() {
+            const mergeMode = document.getElementById('scanner-merge-mode').value;
+            let imported = 0;
+
+            scannedRowsState.forEach(row => {
+                if (row.targetEmpId === 'SKIP') return;
+                let empId = row.targetEmpId;
+                if (empId === 'NEW') {
+                    empId = 'emp-' + Date.now() + '-' + Math.floor(Math.random() * 999);
+                    appState.employees.push({
+                        id: empId,
+                        name: row.rawName.replace(/\(.*?\)/g, '').trim() || row.rawName,
+                        station: row.detectedStation || 'Springer',
+                        weeklyHours: 40,
+                        carryover: 0
+                    });
+                }
+
+                row.days.forEach((c, dIdx) => {
+                    const key = `${empId}_${formatDateISO(addDays(currentMonday, dIdx))}`;
+                    if (mergeMode === 'empty_only' && appState.planned[key]) return;
+                    const gross = calculateGrossMinutes(c.start1, c.end1, c.type === 'split', c.start2, c.end2);
+                    appState.planned[key] = {
+                        type: c.type,
+                        station: c.station || 'Springer',
+                        start1: c.start1 || '',
+                        end1: c.end1 || '',
+                        start2: c.type === 'split' ? (c.start2 || '') : '',
+                        end2: c.type === 'split' ? (c.end2 || '') : '',
+                        breakMin: isPlanWorking(c) && gross > 360 ? 30 : 0,
+                        note: ''
+                    };
+                    imported++;
+                });
+            });
+
+            saveState();
+            switchTab('plan');
+            showToast(`${imported} Schichten aus dem KI-Scan übernommen ✓`);
+        }
+
+        // ==========================================
+        // TAB 4: ABGLEICH & 1-KLICK-EXPORTE
+        // ==========================================
+        function renderSummaryTab() {
+            const kw = getISOWeek(currentMonday);
+            document.getElementById('summary-kw-badge').textContent = `KW ${kw}`;
+
+            const weekDates = Array.from({ length: 7 }, (_, i) => addDays(currentMonday, i));
+            const dayFull = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
+
+            let totContract = 0;
+            let totPlan = 0;
+            let totActual = 0;
+            let openCount = 0;
+
+            let tbodyHtml = '';
+            let dailyHtml = '';
+
+            appState.employees.forEach(emp => {
+                let empPlan = 0;
+                let empActual = 0;
+                let empRestWarns = 0;
+
+                weekDates.forEach((d, idx) => {
+                    const dateStr = formatDateISO(d);
+                    const key = `${emp.id}_${dateStr}`;
+                    const p = appState.planned[key];
+                    const a = appState.actual[key];
+
+                    const pH = calcPlanNetHours(p);
+                    const aH = calcActualNetHours(a);
+                    empPlan += pH;
+                    empActual += aH;
+
+                    if (isPlanWorking(p) && !a) openCount++;
+                    if (checkAzgRestWarning(emp.id, d)) empRestWarns++;
+
+                    if (isPlanWorking(p) || a) {
+                        const diff = aH - pH;
+                        const pTxt = isPlanWorking(p) ? `${getPlanLabel(p.type)} (${p.start1}–${p.end1}) · ${formatHoursShort(pH)}h` : (p ? getPlanLabel(p.type) : 'Frei');
+                        const aTxt = a ? (isActualWorking(a) ? `${a.start1}–${a.end1} · ${formatHoursShort(aH)}h` : getPlanLabel(a.status)) : '⏳ Offen';
+                        const diffBadge = !a
+                            ? `<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-500 text-xs font-bold">Offen</span>`
+                            : Math.abs(diff) < 0.05
+                            ? `<span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-xs font-bold">±0,00h</span>`
+                            : `<span class="px-2 py-0.5 rounded ${diff > 0 ? 'bg-amber-100 text-amber-950' : 'bg-sky-100 text-sky-950'} text-xs font-extrabold">${formatDiff(diff)}</span>`;
+
+                        dailyHtml += `
+                            <tr>
+                                <td class="py-2.5 px-4 font-bold text-slate-800">${dayFull[idx]}, ${formatDateShort(d)}</td>
+                                <td class="py-2.5 px-3 font-extrabold text-slate-900">${escapeHtml(emp.name)}</td>
+                                <td class="py-2.5 px-3 text-slate-600">${escapeHtml(pTxt)}</td>
+                                <td class="py-2.5 px-3 font-bold ${a ? 'text-emerald-800' : 'text-slate-400'}">${escapeHtml(aTxt)}</td>
+                                <td class="py-2.5 px-3 text-right">${diffBadge}</td>
+                                <td class="py-2.5 px-4 text-xs text-slate-600">${escapeHtml((a && a.note) || (p && p.note) || '–')}</td>
+                            </tr>
+                        `;
+                    }
+                });
+
+                const contract = Number(emp.weeklyHours) || 0;
+                const carry = Number(emp.carryover) || 0;
+                const weekDiff = empActual - contract;
+                const saldo = carry + weekDiff;
+
+                totContract += contract;
+                totPlan += empPlan;
+                totActual += empActual;
+
+                tbodyHtml += `
+                    <tr>
+                        <td class="py-3 px-4">
+                            <div class="font-extrabold text-slate-900">${escapeHtml(emp.name)}</div>
+                            <div class="text-xs text-slate-500">${escapeHtml(emp.station)}</div>
+                        </td>
+                        <td class="py-3 px-3 text-right font-semibold text-slate-700">${formatHours(contract)}h</td>
+                        <td class="py-3 px-3 text-right font-semibold text-slate-800">${formatHours(empPlan)}h</td>
+                        <td class="py-3 px-3 text-right font-extrabold text-emerald-800">${formatHours(empActual)}h</td>
+                        <td class="py-3 px-3 text-right">
+                            <span class="px-2 py-0.5 rounded text-xs font-extrabold ${weekDiff >= 0 ? 'bg-amber-100 text-amber-950' : 'bg-sky-100 text-sky-950'}">${formatDiff(weekDiff)}</span>
+                        </td>
+                        <td class="py-3 px-3 text-right font-extrabold ${saldo >= 0 ? 'text-slate-900' : 'text-red-700'}">${formatDiff(saldo)}</td>
+                        <td class="py-3 px-4 text-center">
+                            ${empRestWarns > 0
+                                ? `<span class="px-2 py-0.5 rounded bg-red-100 text-red-800 text-xs font-extrabold">⚠️ ${empRestWarns}x &lt; 11h</span>`
+                                : `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-xs font-bold">OK</span>`}
+                        </td>
+                    </tr>
+                `;
+            });
+
+            document.getElementById('summary-tbody').innerHTML = tbodyHtml || `<tr><td colspan="7" class="py-6 text-center text-slate-500">Keine Daten vorhanden.</td></tr>`;
+            document.getElementById('summary-tfoot').innerHTML = `
+                <tr>
+                    <td class="py-3 px-4">Gesamtsumme Küche</td>
+                    <td class="py-3 px-3 text-right">${formatHours(totContract)}h</td>
+                    <td class="py-3 px-3 text-right">${formatHours(totPlan)}h</td>
+                    <td class="py-3 px-3 text-right text-emerald-800">${formatHours(totActual)}h</td>
+                    <td class="py-3 px-3 text-right">${formatDiff(totActual - totContract)}</td>
+                    <td colspan="2"></td>
+                </tr>
+            `;
+            document.getElementById('summary-daily-tbody').innerHTML = dailyHtml || `<tr><td colspan="6" class="py-6 text-center text-slate-500">Keine Schichten in dieser Woche.</td></tr>`;
+
+            document.getElementById('summary-kpi-grid').innerHTML = `
+                <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Vertrags-Soll</div>
+                    <div class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">${formatHours(totContract)} h</div>
+                </div>
+                <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Geplant (Soll)</div>
+                    <div class="text-xl sm:text-2xl font-extrabold text-amber-600 mt-1">${formatHours(totPlan)} h</div>
+                </div>
+                <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Tatsächlich (Ist)</div>
+                    <div class="text-xl sm:text-2xl font-extrabold text-emerald-700 mt-1">${formatHours(totActual)} h</div>
+                </div>
+                <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Offene Ist-Dienste</div>
+                    <div class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">${openCount}</div>
+                </div>
+            `;
+        }
+
+        function exportCsvExcel() {
+            const kw = getISOWeek(currentMonday);
+            const weekDates = Array.from({ length: 7 }, (_, i) => addDays(currentMonday, i));
+            const dayNames = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+
+            const rows = [
+                ['KW', 'Datum', 'Wochentag', 'Mitarbeiter', 'Posten', 'Soll-Status', 'Soll-Von', 'Soll-Bis', 'Soll-Stunden', 'Ist-Status', 'Ist-Von', 'Ist-Bis', 'Ist-Pause-Min', 'Ist-Stunden', 'Differenz-h', 'Bemerkung']
+            ];
+
+            appState.employees.forEach(emp => {
+                weekDates.forEach((d, idx) => {
+                    const dateStr = formatDateISO(d);
+                    const key = `${emp.id}_${dateStr}`;
+                    const p = appState.planned[key];
+                    const a = appState.actual[key];
+                    const pH = calcPlanNetHours(p);
+                    const aH = calcActualNetHours(a);
+                    rows.push([
+                        `KW ${kw}`,
+                        formatDateFull(d),
+                        dayNames[idx],
+                        emp.name,
+                        (p && p.station) || emp.station,
+                        p ? getPlanLabel(p.type) : 'Frei',
+                        p ? (p.start1 || '') : '',
+                        p ? (p.end2 || p.end1 || '') : '',
+                        formatHours(pH),
+                        a ? getPlanLabel(a.status) : 'Offen',
+                        a ? (a.start1 || '') : '',
+                        a ? (a.end2 || a.end1 || '') : '',
+                        a ? (a.breakMin || 0) : '',
+                        formatHours(aH),
+                        formatHours(aH - pH),
+                        (a && a.note) || (p && p.note) || ''
+                    ]);
+                });
+            });
+
+            const csvContent = '\uFEFF' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `KuechenPlan_KW${kw}_${currentMonday.getFullYear()}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('Excel / CSV-Datei heruntergeladen ✓');
+        }
+
+        function copyWhatsAppPlan() {
+            const kw = getISOWeek(currentMonday);
+            const sun = addDays(currentMonday, 6);
+            const dayNames = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+            const weekDates = Array.from({ length: 7 }, (_, i) => addDays(currentMonday, i));
+
+            let lines = [`*DIENSTPLAN KÜCHE – KW ${kw} (${formatDateShort(currentMonday)} – ${formatDateFull(sun)})*`, ''];
+            appState.employees.forEach(emp => {
+                lines.push(`*${emp.name}* (${emp.station}):`);
+                weekDates.forEach((d, idx) => {
+                    const p = appState.planned[`${emp.id}_${formatDateISO(d)}`];
+                    if (!p) {
+                        lines.push(`• ${dayNames[idx]} ${formatDateShort(d)}: –`);
+                    } else if (isPlanWorking(p)) {
+                        const t = `${p.start1}–${p.end1}${p.type === 'split' && p.start2 ? ` & ${p.start2}–${p.end2}` : ''}`;
+                        lines.push(`• ${dayNames[idx]} ${formatDateShort(d)}: ${t} (${getPlanLabel(p.type)})`);
+                    } else {
+                        lines.push(`• ${dayNames[idx]} ${formatDateShort(d)}: ${getPlanLabel(p.type)}`);
+                    }
+                });
+                lines.push('');
+            });
+
+            const text = lines.join('\n').trim();
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                showToast('WhatsApp-Wochenplan in die Zwischenablage kopiert ✓');
+            } catch (e) {
+                showToast('Kopieren fehlgeschlagen.', 'error');
+            }
+            document.body.removeChild(ta);
+        }
+
+        function downloadJsonBackup() {
+            const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `KuechenPlan_AI_Backup_${formatDateISO(new Date())}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('JSON-Backup heruntergeladen ✓');
+        }
+
+        function uploadJsonBackup(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (!Array.isArray(parsed.employees)) throw new Error('Ungültig');
+                    appState = {
+                        employees: parsed.employees || [],
+                        planned: parsed.planned || {},
+                        actual: parsed.actual || {}
+                    };
+                    saveState();
+                    refreshActiveTab();
+                    showToast('Backup erfolgreich wiederhergestellt ✓');
+                } catch (err) {
+                    showToast('Backup-Datei ungültig.', 'error');
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        // ==========================================
+        // TEAM VERWALTEN & EINSTELLUNGEN
+        // ==========================================
+        function openTeamModal() {
+            resetTeamForm();
+            renderTeamList();
+            const m = document.getElementById('team-modal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        }
+
+        function closeTeamModal() {
+            const m = document.getElementById('team-modal');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+            refreshActiveTab();
+        }
+
+        function resetTeamForm() {
+            document.getElementById('tf-heading').textContent = 'Neues Teammitglied';
+            document.getElementById('tf-cancel-btn').classList.add('hidden');
+            document.getElementById('tf-id').value = '';
+            document.getElementById('tf-name').value = '';
+            document.getElementById('tf-station').value = 'Entremetier';
+            document.getElementById('tf-hours').value = 40;
+            document.getElementById('tf-carryover').value = 0;
+            document.getElementById('tf-save-btn').textContent = '+ Hinzufügen';
+        }
+
+        function editTeamMember(empId) {
+            const emp = appState.employees.find(e => e.id === empId);
+            if (!emp) return;
+            document.getElementById('tf-heading').textContent = `Bearbeiten: ${emp.name}`;
+            document.getElementById('tf-cancel-btn').classList.remove('hidden');
+            document.getElementById('tf-id').value = emp.id;
+            document.getElementById('tf-name').value = emp.name;
+            document.getElementById('tf-station').value = emp.station;
+            document.getElementById('tf-hours').value = emp.weeklyHours;
+            document.getElementById('tf-carryover').value = emp.carryover || 0;
+            document.getElementById('tf-save-btn').textContent = 'Speichern';
+        }
+
+        function saveTeamMember() {
+            const id = document.getElementById('tf-id').value;
+            const name = document.getElementById('tf-name').value.trim();
+            if (!name) {
+                showToast('Bitte einen Namen eingeben.', 'error');
+                return;
+            }
+            const station = document.getElementById('tf-station').value;
+            const weeklyHours = Number(document.getElementById('tf-hours').value) || 0;
+            const carryover = Number(document.getElementById('tf-carryover').value) || 0;
+
+            if (id) {
+                const idx = appState.employees.findIndex(e => e.id === id);
+                if (idx !== -1) appState.employees[idx] = { id, name, station, weeklyHours, carryover };
+                showToast('Mitarbeiter aktualisiert ✓');
+            } else {
+                appState.employees.push({ id: 'emp-' + Date.now(), name, station, weeklyHours, carryover });
+                showToast('Mitarbeiter hinzugefügt ✓');
+            }
+            saveState();
+            resetTeamForm();
+            renderTeamList();
+        }
+
+        function removeTeamMember(empId) {
+            appState.employees = appState.employees.filter(e => e.id !== empId);
+            Object.keys(appState.planned).forEach(k => { if (k.startsWith(empId + '_')) delete appState.planned[k]; });
+            Object.keys(appState.actual).forEach(k => { if (k.startsWith(empId + '_')) delete appState.actual[k]; });
+            saveState();
+            renderTeamList();
+            showToast('Mitarbeiter entfernt.', 'info');
+        }
+
+        function renderTeamList() {
+            const el = document.getElementById('team-list-container');
+            if (appState.employees.length === 0) {
+                el.innerHTML = `<p class="text-center text-xs text-slate-500 py-4">Noch keine Mitarbeiter vorhanden.</p>`;
+                return;
+            }
+            el.innerHTML = appState.employees.map(emp => `
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-2xl border border-slate-200 bg-white">
+                    <div>
+                        <div class="font-extrabold text-slate-900 text-sm">${escapeHtml(emp.name)}</div>
+                        <div class="text-xs text-slate-600 mt-0.5 flex flex-wrap gap-2">
+                            <span class="px-2 py-0.5 rounded bg-slate-100 font-bold">${escapeHtml(emp.station)}</span>
+                            <span>Soll: <strong>${emp.weeklyHours}h/Wo</strong></span>
+                            <span>Übertrag: <strong>${formatDiff(emp.carryover)}</strong></span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 self-end sm:self-center">
+                        <button onclick="editTeamMember('${emp.id}')" class="touch-target px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-700">Bearbeiten</button>
+                        <button onclick="removeTeamMember('${emp.id}')" class="touch-target px-3 py-1.5 rounded-xl border border-red-200 bg-red-50 text-xs font-bold text-red-700">Entfernen</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Einstellungen & API-Test
+        function openSettingsModal() {
+            document.getElementById('settings-api-key-input').value = getStoredApiKey();
+            document.getElementById('gemini-test-result').classList.add('hidden');
+            updateApiKeyStatusUi();
+            const m = document.getElementById('settings-modal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        }
+
+        function closeSettingsModal() {
+            const m = document.getElementById('settings-modal');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        }
+
+        function saveSettingsApiKey() {
+            const key = normalizeApiKey(document.getElementById('settings-api-key-input').value);
+            if (key) {
+                localStorage.setItem(API_KEY_STORAGE, key);
+                localStorage.removeItem(MODEL_STORAGE_KEY);
+                showToast('Gemini API-Key gespeichert ✓');
+            } else {
+                localStorage.removeItem(API_KEY_STORAGE);
+                localStorage.removeItem(MODEL_STORAGE_KEY);
+                showToast('API-Key gelöscht.', 'info');
+            }
+            updateApiKeyStatusUi();
+        }
+
+        async function testGeminiConnection() {
+            const rawInput = document.getElementById('settings-api-key-input').value;
+            const key = normalizeApiKey(rawInput) || normalizeApiKey(getStoredApiKey());
+            const resBox = document.getElementById('gemini-test-result');
+            const btn = document.getElementById('btn-test-gemini');
+
+            if (!key) {
+                resBox.className = 'text-xs font-bold p-3 rounded-xl bg-red-100 text-red-900 whitespace-pre-line';
+                resBox.textContent = 'Bitte zuerst einen API-Key (AQ.... oder AIza...) eingeben.';
+                resBox.classList.remove('hidden');
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = 'Prüfe...';
+            try {
+                // Schritt 1: Verfügbare Modelle über Header x-goog-api-key abrufen
+                const activeModel = await discoverAndVerifyGeminiModel(key);
+                const cleanModelPath = activeModel.startsWith('models/') ? activeModel : `models/${activeModel}`;
+
+                // Schritt 2: Kurzer Test-Aufruf gegen generateContent
+                const testRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/${cleanModelPath}:generateContent`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'x-goog-api-key': key
+                    },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: 'Antworte nur mit OK.' }] }]
+                    })
+                });
+
+                if (!testRes.ok) {
+                    let apiMsg = '';
+                    try {
+                        const errJson = await testRes.json();
+                        apiMsg = errJson?.error?.message || '';
+                    } catch (_) {
+                        apiMsg = await testRes.text().catch(() => '');
+                    }
+                    const err = new Error(apiMsg || `HTTP ${testRes.status}`);
+                    err.status = testRes.status;
+                    err.apiMessage = apiMsg;
+                    throw err;
+                }
+
+                localStorage.setItem(API_KEY_STORAGE, key);
+                localStorage.setItem(MODEL_STORAGE_KEY, activeModel);
+                updateApiKeyStatusUi();
+
+                resBox.className = 'text-xs font-extrabold p-3 rounded-xl bg-emerald-100 text-emerald-950 whitespace-pre-line';
+                resBox.textContent = `✅ Verbunden! Aktives Modell: ${activeModel}\nDer Foto-Scanner ist einsatzbereit.`;
+                resBox.classList.remove('hidden');
+            } catch (e) {
+                resBox.className = 'text-xs font-extrabold p-3 rounded-xl bg-red-100 text-red-900 whitespace-pre-line';
+                resBox.textContent = `✕ ${formatGeminiError(e)}`;
+                resBox.classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Verbindung prüfen';
+            }
+        }
+
+        function resetToDemoData() {
+            seedAustrianDemoData();
+            currentMonday = getMondayOfDate(new Date());
+            refreshActiveTab();
+            showToast('Musterdaten geladen ✓');
+        }
+
+        function openClearAllModal() {
+            const m = document.getElementById('clear-all-modal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        }
+
+        function closeClearAllModal() {
+            const m = document.getElementById('clear-all-modal');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        }
+
+        function executeClearAllData() {
+            appState = { employees: [], planned: {}, actual: {} };
+            saveState();
+            closeClearAllModal();
+            refreshActiveTab();
+            showToast('Alle Daten geleert.', 'info');
+        }
+
+        // ==========================================
+        // HELFER: LABELS, FARBEN, TOASTS & ESCAPING
+        // ==========================================
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function showToast(message, variant = 'success') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+
+            const colors = variant === 'error'
+                ? 'bg-red-900 text-white border-red-700'
+                : variant === 'info'
+                ? 'bg-slate-900 text-white border-slate-700'
+                : 'bg-emerald-900 text-white border-emerald-700';
+
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto px-4 py-3 rounded-2xl border shadow-xl text-xs sm:text-sm font-bold whitespace-pre-line transition-all ${colors}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            const duration = variant === 'error' ? 7500 : 4000;
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 250);
+            }, duration);
+        }
+
+        function getPlanLabel(type) {
+            const map = {
+                early: 'Früh',
+                day: 'Tagdienst',
+                late: 'Spät',
+                split: 'Teildienst',
+                off: 'Frei',
+                vacation: 'Urlaub',
+                sick: 'Krank',
+                worked: 'Gearbeitet'
+            };
+            return map[type] || type || '–';
+        }
+
+        function getPlanColors(type) {
+            const styles = {
+                early: {
+                    box: 'bg-sky-50 border-sky-200 text-sky-950 hover:bg-sky-100',
+                    badge: 'bg-sky-500 text-white'
+                },
+                day: {
+                    box: 'bg-amber-50 border-amber-200 text-amber-950 hover:bg-amber-100',
+                    badge: 'bg-amber-500 text-slate-950'
+                },
+                late: {
+                    box: 'bg-orange-50 border-orange-200 text-orange-950 hover:bg-orange-100',
+                    badge: 'bg-orange-600 text-white'
+                },
+                split: {
+                    box: 'bg-violet-50 border-violet-200 text-violet-950 hover:bg-violet-100',
+                    badge: 'bg-violet-600 text-white'
+                },
+                off: {
+                    box: 'bg-slate-100 border-slate-200 text-slate-600 hover:bg-slate-200/70',
+                    badge: 'bg-slate-400 text-white'
+                },
+                vacation: {
+                    box: 'bg-emerald-50 border-emerald-200 text-emerald-950 hover:bg-emerald-100',
+                    badge: 'bg-emerald-600 text-white'
+                },
+                sick: {
+                    box: 'bg-rose-50 border-rose-200 text-rose-950 hover:bg-rose-100',
+                    badge: 'bg-rose-600 text-white'
+                },
+                worked: {
+                    box: 'bg-emerald-50 border-emerald-300 text-emerald-950 hover:bg-emerald-100',
+                    badge: 'bg-emerald-600 text-white'
+                }
+            };
+            return styles[type] || styles.off;
+        }
+
+        // ==========================================
+        // NAVIGATION, WOCHENBLÄTTERN & MOBILE-ANSICHT
+        // ==========================================
+        function switchTab(tab) {
+            activeTab = tab;
+            const tabs = ['plan', 'scanner', 'actual', 'summary'];
+
+            tabs.forEach(t => {
+                const deskBtn = document.getElementById(`desk-tab-${t}`);
+                if (deskBtn) {
+                    deskBtn.className = t === tab
+                        ? 'px-4 py-2 rounded-xl text-sm font-extrabold transition-all flex items-center gap-2 bg-amber-500 text-slate-950'
+                        : 'px-4 py-2 rounded-xl text-sm font-semibold transition-all flex items-center gap-2 text-slate-300 hover:text-white hover:bg-slate-800';
+                }
+
+                const mobBtn = document.getElementById(`mob-tab-${t}`);
+                if (mobBtn) {
+                    mobBtn.className = t === tab
+                        ? 'flex flex-col items-center justify-center gap-0.5 text-amber-400 font-extrabold text-[11px] border-t-2 border-amber-400'
+                        : 'flex flex-col items-center justify-center gap-0.5 text-slate-400 font-semibold text-[11px] border-t-2 border-transparent';
+                }
+            });
+
+            const isSchedule = tab === 'plan' || tab === 'actual';
+            document.getElementById('view-schedule').classList.toggle('hidden', !isSchedule);
+            document.getElementById('view-scanner').classList.toggle('hidden', tab !== 'scanner');
+            document.getElementById('view-summary').classList.toggle('hidden', tab !== 'summary');
+
+            document.getElementById('btn-copy-week').classList.toggle('hidden', tab !== 'plan');
+            document.getElementById('btn-confirm-all-actual').classList.toggle('hidden', tab !== 'actual');
+            document.getElementById('mobile-view-toggle').classList.toggle('hidden', !isSchedule);
+            document.getElementById('mobile-day-strip').classList.toggle('hidden', !isSchedule || mobileLayoutMode !== 'day');
+
+            const tipEl = document.getElementById('schedule-tip-text');
+            if (tipEl) {
+                tipEl.textContent = tab === 'actual'
+                    ? 'Tippe auf „✓ Wie geplant“ oder auf eine Zelle, um echte Ist-Zeiten & Überstunden zu speichern.'
+                    : 'Tippe auf eine Zelle, um Schichten, Posten oder Abwesenheiten einzuteilen.';
+            }
+
+            refreshActiveTab();
+        }
+
+        function setMobileLayout(mode) {
+            mobileLayoutMode = mode;
+            const dayBtn = document.getElementById('mob-layout-day');
+            const matBtn = document.getElementById('mob-layout-matrix');
+
+            if (dayBtn && matBtn) {
+                dayBtn.className = mode === 'day'
+                    ? 'px-2.5 py-1.5 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-2xs'
+                    : 'px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600';
+                matBtn.className = mode === 'matrix'
+                    ? 'px-2.5 py-1.5 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-2xs'
+                    : 'px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600';
+            }
+
+            const cardsBox = document.getElementById('mobile-day-cards-container');
+            const matrixBox = document.getElementById('desktop-matrix-wrapper');
+            const dayStrip = document.getElementById('mobile-day-strip');
+            const isSchedule = activeTab === 'plan' || activeTab === 'actual';
+
+            if (cardsBox && matrixBox) {
+                if (mode === 'day') {
+                    cardsBox.classList.remove('hidden');
+                    matrixBox.classList.add('hidden', 'md:block');
+                } else {
+                    cardsBox.classList.add('hidden');
+                    matrixBox.classList.remove('hidden');
+                }
+            }
+            if (dayStrip) {
+                dayStrip.classList.toggle('hidden', !isSchedule || mode !== 'day');
+            }
+        }
+
+        function changeWeek(delta) {
+            currentMonday = addDays(currentMonday, delta * 7);
+            refreshActiveTab();
+        }
+
+        function goToCurrentWeek() {
+            currentMonday = getMondayOfDate(new Date());
+            selectedMobileDayIdx = getTodayDayIndex();
+            refreshActiveTab();
+        }
+
+        function refreshActiveTab() {
+            updateWeekHeaderAndPrintMeta();
+            if (activeTab === 'plan' || activeTab === 'actual') {
+                renderScheduleViews();
+            } else if (activeTab === 'summary') {
+                renderSummaryTab();
+            }
+        }
+
+        function updateWeekHeaderAndPrintMeta() {
+            const kw = getISOWeek(currentMonday);
+            const sun = addDays(currentMonday, 6);
+            const year = currentMonday.getFullYear();
+
+            document.getElementById('kw-title-text').textContent = `KW ${kw} / ${year}`;
+            document.getElementById('kw-range-text').textContent = `${formatDateShort(currentMonday)} – ${formatDateFull(sun)}`;
+
+            const targetKw = document.getElementById('scanner-target-kw');
+            if (targetKw) targetKw.textContent = `KW ${kw} (${formatDateShort(currentMonday)} – ${formatDateShort(sun)})`;
+
+            const printTitle = document.getElementById('print-title');
+            const printSub = document.getElementById('print-subtitle');
+            const printTs = document.getElementById('print-timestamp');
+            if (printTitle) printTitle.textContent = `KüchenPlan AI – Dienstplan KW ${kw} / ${year}`;
+            if (printSub) printSub.textContent = `Zeitraum: ${formatDateFull(currentMonday)} bis ${formatDateFull(sun)}`;
+            if (printTs) printTs.textContent = formatDateFull(new Date());
+
+            // Globale AZG-Ruhezeitprüfung für aktuelle Woche
+            let totalRestWarnings = 0;
+            const weekDates = Array.from({ length: 7 }, (_, i) => addDays(currentMonday, i));
+            appState.employees.forEach(emp => {
+                weekDates.forEach(d => {
+                    if (checkAzgRestWarning(emp.id, d)) totalRestWarnings++;
+                });
+            });
+
+            const azgBadge = document.getElementById('azg-global-badge');
+            const azgText = document.getElementById('azg-global-text');
+            if (azgBadge && azgText) {
+                if (totalRestWarnings > 0) {
+                    azgBadge.classList.remove('hidden');
+                    azgText.textContent = totalRestWarnings === 1
+                        ? '1 Ruhezeit-Warnung (< 11h)'
+                        : `${totalRestWarnings} Ruhezeit-Warnungen (< 11h)`;
+                } else {
+                    azgBadge.classList.add('hidden');
+                }
+            }
+        }
+
+        // ==========================================
+        // DIENSTPLAN (SOLL) & IST-ZEITEN RENDERN
+        // ==========================================
+        function renderScheduleViews() {
+            const weekDates = Array.from({ length: 7 }, (_, i) => addDays(currentMonday, i));
+            const dayShort = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+            const dayFull = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
+            const todayIso = formatDateISO(new Date());
+
+            // 1. Mobile Tages-Buttons (Mo..So)
+            const dayStripEl = document.getElementById('mobile-day-buttons');
+            if (dayStripEl) {
+                dayStripEl.innerHTML = weekDates.map((d, idx) => {
+                    const iso = formatDateISO(d);
+                    const isSelected = idx === selectedMobileDayIdx;
+                    const isToday = iso === todayIso;
+                    const hasWarn = appState.employees.some(emp => checkAzgRestWarning(emp.id, d));
+
+                    return `
+                        <button type="button" onclick="selectedMobileDayIdx = ${idx}; renderScheduleViews();"
+                            class="py-1.5 px-1 rounded-xl border text-center transition-all ${
+                                isSelected
+                                    ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                                    : isToday
+                                    ? 'bg-amber-50 text-amber-950 border-amber-300'
+                                    : 'bg-slate-50 text-slate-700 border-slate-200'
+                            }">
+                            <div class="text-[10px] font-bold uppercase">${dayShort[idx]}</div>
+                            <div class="text-xs font-extrabold">${d.getDate()}.</div>
+                            ${hasWarn ? `<div class="w-1.5 h-1.5 rounded-full bg-red-500 mx-auto mt-0.5"></div>` : ''}
+                        </button>
+                    `;
+                }).join('');
+            }
+
+            // 2. Mobile Tages-Kartenansicht
+            const mobileCardsEl = document.getElementById('mobile-day-cards-container');
+            if (mobileCardsEl) {
+                const activeDate = weekDates[selectedMobileDayIdx];
+                const activeIso = formatDateISO(activeDate);
+
+                if (appState.employees.length === 0) {
+                    mobileCardsEl.innerHTML = `
+                        <div class="bg-white rounded-2xl border border-slate-200 p-6 text-center space-y-2">
+                            <p class="text-sm font-extrabold text-slate-900">Noch keine Mitarbeiter angelegt</p>
+                            <p class="text-xs text-slate-500">Füge oben über „Team“ deine Küchenbrigade hinzu.</p>
+                        </div>
+                    `;
+                } else {
+                    const headerHtml = `
+                        <div class="flex items-center justify-between px-1">
+                            <span class="text-xs font-extrabold uppercase tracking-wider text-slate-600">
+                                ${dayFull[selectedMobileDayIdx]}, ${formatDateFull(activeDate)}
+                            </span>
+                            <span class="text-xs font-bold text-slate-500">
+                                ${activeTab === 'actual' ? 'Ist-Zeiten erfassen' : 'Soll-Dienstplan'}
+                            </span>
+                        </div>
+                    `;
+
+                    const cardsHtml = appState.employees.map(emp => {
+                        const key = `${emp.id}_${activeIso}`;
+                        const p = appState.planned[key];
+                        const a = appState.actual[key];
+                        const restWarn = checkAzgRestWarning(emp.id, activeDate);
+
+                        if (activeTab === 'plan') {
+                            const work = isPlanWorking(p);
+                            const colors = getPlanColors(p ? p.type : 'off');
+                            const timeTxt = !p
+                                ? 'Nicht eingeteilt'
+                                : work
+                                ? `${p.start1}–${p.end1}${p.type === 'split' && p.start2 ? ` / ${p.start2}–${p.end2}` : ''} (${formatHoursShort(calcPlanNetHours(p))}h)`
+                                : getPlanLabel(p.type);
+
+                            return `
+                                <div onclick="openPlanEditor('${emp.id}', '${activeIso}')" class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-2xs active:scale-[0.99] transition-transform cursor-pointer space-y-2">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <div>
+                                            <div class="font-extrabold text-slate-900 text-sm">${escapeHtml(emp.name)}</div>
+                                            <div class="text-xs text-slate-500">${escapeHtml((p && p.station) || emp.station)}</div>
+                                        </div>
+                                        <span class="px-2.5 py-1 rounded-xl text-xs font-extrabold ${colors.badge}">
+                                            ${p ? escapeHtml(getPlanLabel(p.type)) : 'Offen'}
+                                        </span>
+                                    </div>
+                                    <div class="flex items-center justify-between text-xs pt-1 border-t border-slate-100">
+                                        <span class="font-mono font-bold text-slate-800">${escapeHtml(timeTxt)}</span>
+                                        ${p && p.note ? `<span class="text-slate-500 truncate max-w-[140px]">${escapeHtml(p.note)}</span>` : ''}
+                                    </div>
+                                    ${restWarn ? `<div class="px-2.5 py-1 rounded-lg bg-red-50 border border-red-200 text-red-800 text-xs font-extrabold">${restWarn}</div>` : ''}
+                                </div>
+                            `;
+                        } else {
+                            // Ist-Zeiten Karte
+                            const pWork = isPlanWorking(p);
+                            const pTxt = pWork ? `Soll: ${p.start1}–${p.end1} (${formatHoursShort(calcPlanNetHours(p))}h)` : `Soll: ${p ? getPlanLabel(p.type) : 'Frei'}`;
+                            const aTxt = !a
+                                ? '⏳ Noch nicht bestätigt'
+                                : isActualWorking(a)
+                                ? `Ist: ${a.start1}–${a.end1}${a.status === 'split' && a.start2 ? ` / ${a.start2}–${a.end2}` : ''} (${formatHoursShort(calcActualNetHours(a))}h)`
+                                : `Ist: ${getPlanLabel(a.status)}`;
+
+                            return `
+                                <div class="bg-white rounded-2xl border ${a ? 'border-emerald-300' : 'border-slate-200'} p-3.5 shadow-2xs space-y-2.5">
+                                    <div onclick="openActualEditor('${emp.id}', '${activeIso}')" class="flex items-start justify-between gap-2 cursor-pointer">
+                                        <div>
+                                            <div class="font-extrabold text-slate-900 text-sm">${escapeHtml(emp.name)}</div>
+                                            <div class="text-xs text-slate-500">${escapeHtml(pTxt)}</div>
+                                        </div>
+                                        <span class="px-2.5 py-1 rounded-xl text-xs font-extrabold ${a ? 'bg-emerald-100 text-emerald-900' : 'bg-amber-100 text-amber-900'}">
+                                            ${a ? 'Erfasst ✓' : 'Offen'}
+                                        </span>
+                                    </div>
+
+                                    <div onclick="openActualEditor('${emp.id}', '${activeIso}')" class="text-xs font-bold ${a ? 'text-emerald-800' : 'text-slate-600'} cursor-pointer">
+                                        ${escapeHtml(aTxt)}
+                                    </div>
+
+                                    ${restWarn ? `<div class="px-2.5 py-1 rounded-lg bg-red-50 border border-red-200 text-red-800 text-xs font-extrabold">${restWarn}</div>` : ''}
+
+                                    <div class="flex items-center gap-2 pt-1 border-t border-slate-100">
+                                        ${pWork ? `
+                                            <button type="button" onclick="quickConfirmActual('${emp.id}', '${activeIso}')" class="touch-target flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">
+                                                ✓ Wie geplant
+                                            </button>
+                                            <button type="button" onclick="quickAddActualMinutes('${emp.id}', '${activeIso}', 30)" class="touch-target py-2 px-3 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-extrabold">
+                                                +30m
+                                            </button>
+                                        ` : ''}
+                                        <button type="button" onclick="openActualEditor('${emp.id}', '${activeIso}')" class="touch-target py-2 px-3 rounded-xl border border-slate-300 bg-slate-50 text-slate-800 text-xs font-bold">
+                                            Bearbeiten
+                                        </button>
+                                    </div>
+                                </div>
+                            `;
+                        }
+                    }).join('');
+
+                    mobileCardsEl.innerHTML = headerHtml + cardsHtml;
+                }
+            }
+
+            // 3. Wochen-Matrix (Desktop & umschaltbar auf Mobile)
+            const headRow = document.getElementById('matrix-head-row');
+            const bodyEl = document.getElementById('matrix-body');
+            const footRow = document.getElementById('matrix-foot-row');
+
+            headRow.innerHTML = `
+                <th class="py-3 px-4 font-extrabold text-slate-800 w-52 sticky left-0 bg-slate-50 z-10 border-r border-slate-200">Mitarbeiter / Posten</th>
+                ${weekDates.map((d, idx) => {
+                    const isToday = formatDateISO(d) === todayIso;
+                    return `
+                        <th class="py-3 px-2 text-center font-extrabold ${isToday ? 'bg-amber-50 text-amber-950' : 'text-slate-700'}">
+                            <div>${dayShort[idx]}</div>
+                            <div class="text-[11px] font-semibold opacity-80">${formatDateShort(d)}</div>
+                        </th>
+                    `;
+                }).join('')}
+                <th class="py-3 px-3 text-right font-extrabold text-slate-800 w-36 bg-slate-50 border-l border-slate-200">
+                    ${activeTab === 'actual' ? 'Soll / Ist' : 'Stunden'}
+                </th>
+            `;
+
+            if (appState.employees.length === 0) {
+                bodyEl.innerHTML = `
+                    <tr>
+                        <td colspan="9" class="py-10 text-center text-slate-500 text-sm">
+                            Noch keine Mitarbeiter vorhanden. Klicke oben auf <strong>„👥 Team“</strong>, um deine Küchenbrigade anzulegen.
+                        </td>
+                    </tr>
+                `;
+                footRow.innerHTML = '';
+                return;
+            }
+
+            const dailyCounts = [0, 0, 0, 0, 0, 0, 0];
+
+            bodyEl.innerHTML = appState.employees.map(emp => {
+                let weekPlanHours = 0;
+                let weekActualHours = 0;
+
+                const cellsHtml = weekDates.map((d, idx) => {
+                    const iso = formatDateISO(d);
+                    const key = `${emp.id}_${iso}`;
+                    const p = appState.planned[key];
+                    const a = appState.actual[key];
+                    const restWarn = checkAzgRestWarning(emp.id, d);
+
+                    if (isPlanWorking(p)) dailyCounts[idx]++;
+                    weekPlanHours += calcPlanNetHours(p);
+                    weekActualHours += calcActualNetHours(a);
+
+                    if (activeTab === 'plan') {
+                        const work = isPlanWorking(p);
+                        const colors = getPlanColors(p ? p.type : 'off');
+                        return `
+                            <td onclick="openPlanEditor('${emp.id}', '${iso}')" class="p-1.5 align-top cursor-pointer border-r border-slate-100">
+                                <div class="rounded-xl border p-2 min-h-[74px] flex flex-col justify-between transition-colors ${p ? colors.box : 'bg-white border-dashed border-slate-200 hover:border-amber-400'}">
+                                    ${p ? `
+                                        <div>
+                                            <div class="flex items-center justify-between gap-1">
+                                                <span class="font-extrabold text-xs">${escapeHtml(getPlanLabel(p.type))}</span>
+                                                ${work ? `<span class="text-[10px] font-bold opacity-75">${formatHoursShort(calcPlanNetHours(p))}h</span>` : ''}
+                                            </div>
+                                            ${work ? `<div class="text-[11px] font-mono font-bold mt-0.5">${escapeHtml(p.start1)}–${escapeHtml(p.end1)}${p.type === 'split' && p.start2 ? `<br>${escapeHtml(p.start2)}–${escapeHtml(p.end2)}` : ''}</div>` : ''}
+                                            <div class="text-[10px] opacity-75 truncate mt-0.5">${escapeHtml(p.station || '')}</div>
+                                        </div>
+                                    ` : `<div class="text-[11px] text-slate-400 text-center my-auto">+ Einteilen</div>`}
+                                    ${restWarn ? `<div class="mt-1 px-1.5 py-0.5 rounded bg-red-600 text-white text-[10px] font-extrabold leading-tight">${restWarn}</div>` : ''}
+                                </div>
+                            </td>
+                        `;
+                    } else {
+                        // Ist-Zeiten Zelle
+                        const pWork = isPlanWorking(p);
+                        const aWork = isActualWorking(a);
+                        const boxCls = a
+                            ? 'bg-emerald-50/80 border-emerald-300 text-emerald-950'
+                            : pWork
+                            ? 'bg-amber-50/50 border-amber-200 text-slate-800'
+                            : 'bg-slate-50 border-slate-200 text-slate-500';
+
+                        return `
+                            <td class="p-1.5 align-top border-r border-slate-100">
+                                <div class="rounded-xl border p-2 min-h-[84px] flex flex-col justify-between ${boxCls}">
+                                    <div onclick="openActualEditor('${emp.id}', '${iso}')" class="cursor-pointer space-y-0.5">
+                                        <div class="text-[10px] text-slate-500 font-semibold">
+                                            Soll: ${pWork ? `${p.start1}–${p.end1}` : (p ? getPlanLabel(p.type) : 'Frei')}
+                                        </div>
+                                        ${a ? `
+                                            <div class="text-xs font-extrabold text-emerald-900">
+                                                ${aWork ? `Ist: ${a.start1}–${a.end1} (${formatHoursShort(calcActualNetHours(a))}h)` : `Ist: ${getPlanLabel(a.status)}`}
+                                            </div>
+                                        ` : `<div class="text-[11px] font-bold text-amber-800">⏳ Offen</div>`}
+                                    </div>
+                                    ${restWarn ? `<div class="my-1 px-1.5 py-0.5 rounded bg-red-600 text-white text-[10px] font-extrabold leading-tight">${restWarn}</div>` : ''}
+                                    <div class="flex items-center gap-1 pt-1 no-print">
+                                        ${pWork ? `
+                                            <button type="button" onclick="quickConfirmActual('${emp.id}', '${iso}')" class="px-1.5 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-extrabold" title="Wie geplant übernehmen">✓</button>
+                                            <button type="button" onclick="quickAddActualMinutes('${emp.id}', '${iso}', 30)" class="px-1.5 py-0.5 rounded bg-amber-200 hover:bg-amber-300 text-amber-950 text-[10px] font-extrabold" title="+30 Min. längerer Service">+30m</button>
+                                        ` : ''}
+                                        <button type="button" onclick="openActualEditor('${emp.id}', '${iso}')" class="ml-auto px-1.5 py-0.5 rounded bg-white border border-slate-300 text-[10px] font-bold text-slate-700">✎</button>
+                                    </div>
+                                </div>
+                            </td>
+                        `;
+                    }
+                }).join('');
+
+                const contract = Number(emp.weeklyHours) || 0;
+                const diff = (activeTab === 'actual' ? weekActualHours : weekPlanHours) - contract;
+
+                return `
+                    <tr>
+                        <td class="py-2.5 px-4 sticky left-0 bg-white z-10 border-r border-slate-200 align-top">
+                            <div class="font-extrabold text-slate-900 text-sm">${escapeHtml(emp.name)}</div>
+                            <div class="text-xs text-slate-500">${escapeHtml(emp.station)} · ${contract}h</div>
+                        </td>
+                        ${cellsHtml}
+                        <td class="py-2.5 px-3 text-right align-top bg-slate-50/70 border-l border-slate-200 text-xs">
+                            ${activeTab === 'actual' ? `
+                                <div class="text-slate-500">Plan: <strong>${formatHoursShort(weekPlanHours)}h</strong></div>
+                                <div class="text-emerald-800 font-extrabold text-sm">Ist: ${formatHoursShort(weekActualHours)}h</div>
+                            ` : `
+                                <div class="font-extrabold text-slate-900 text-sm">${formatHoursShort(weekPlanHours)}h / ${contract}h</div>
+                            `}
+                            <div class="mt-1 inline-block px-1.5 py-0.5 rounded font-extrabold ${diff >= 0 ? 'bg-amber-100 text-amber-950' : 'bg-sky-100 text-sky-950'}">
+                                ${formatDiff(diff)}
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            footRow.innerHTML = `
+                <td class="py-2.5 px-4 font-extrabold sticky left-0 bg-slate-100 z-10 border-r border-slate-300">Besetzung / Tag</td>
+                ${dailyCounts.map(cnt => `<td class="py-2.5 px-2 text-center font-extrabold">${cnt} Pers.</td>`).join('')}
+                <td class="py-2.5 px-3 text-right border-l border-slate-300">–</td>
+            `;
+        }
+
+        function copyPreviousWeekPlan() {
+            const prevMonday = addDays(currentMonday, -7);
+            let copied = 0;
+
+            appState.employees.forEach(emp => {
+                for (let i = 0; i < 7; i++) {
+                    const prevKey = `${emp.id}_${formatDateISO(addDays(prevMonday, i))}`;
+                    const currKey = `${emp.id}_${formatDateISO(addDays(currentMonday, i))}`;
+                    if (appState.planned[prevKey] && !appState.planned[currKey]) {
+                        appState.planned[currKey] = { ...appState.planned[prevKey] };
+                        copied++;
+                    }
+                }
+            });
+
+            saveState();
+            renderScheduleViews();
+            showToast(copied > 0 ? `${copied} Schichten aus der Vorwoche übernommen ✓` : 'Keine neuen leeren Zellen zum Kopieren gefunden.', copied > 0 ? 'success' : 'info');
+        }
+
+        function confirmAllOpenUpToToday() {
+            const todayIso = formatDateISO(new Date());
+            let confirmed = 0;
+
+            appState.employees.forEach(emp => {
+                for (let i = 0; i < 7; i++) {
+                    const iso = formatDateISO(addDays(currentMonday, i));
+                    if (iso > todayIso) continue;
+                    const key = `${emp.id}_${iso}`;
+                    const p = appState.planned[key];
+                    if (p && !appState.actual[key]) {
+                        appState.actual[key] = {
+                            status: isPlanWorking(p) ? (p.type === 'split' ? 'split' : 'worked') : p.type,
+                            start1: p.start1 || '',
+                            end1: p.end1 || '',
+                            start2: p.start2 || '',
+                            end2: p.end2 || '',
+                            breakMin: Number(p.breakMin) || 0,
+                            note: 'Wie geplant übernommen'
+                        };
+                        confirmed++;
+                    }
+                }
+            });
+
+            saveState();
+            renderScheduleViews();
+            showToast(confirmed > 0 ? `${confirmed} offene Dienste bis heute übernommen ✓` : 'Alle Dienste bis heute sind bereits erfasst.', confirmed > 0 ? 'success' : 'info');
+        }
+
+        // ==========================================
+        // MODAL 1: SCHICHT-EDITOR (SOLL-DIENSTPLAN)
+        // ==========================================
+        function openPlanEditor(empId, dateStr) {
+            const emp = appState.employees.find(e => e.id === empId);
+            if (!emp) return;
+
+            editingPlanTarget = { empId, dateStr };
+            const existing = appState.planned[`${empId}_${dateStr}`];
+
+            document.getElementById('pe-title').textContent = `${emp.name} – Schicht planen`;
+            document.getElementById('pe-subtitle').textContent = `Datum: ${dateStr.split('-').reverse().join('.')}`;
+
+            document.getElementById('pe-type').value = existing ? existing.type : 'early';
+            document.getElementById('pe-station').value = (existing && existing.station) || emp.station || 'Springer';
+            document.getElementById('pe-start1').value = (existing && existing.start1) || '06:30';
+            document.getElementById('pe-end1').value = (existing && existing.end1) || '15:00';
+            document.getElementById('pe-start2').value = (existing && existing.start2) || '17:30';
+            document.getElementById('pe-end2').value = (existing && existing.end2) || '21:30';
+            document.getElementById('pe-break').value = existing ? (existing.breakMin ?? 30) : 30;
+            document.getElementById('pe-note').value = (existing && existing.note) || '';
+
+            onPlanTypeChange();
+            const m = document.getElementById('plan-editor-modal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        }
+
+        function closePlanEditor() {
+            const m = document.getElementById('plan-editor-modal');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+            editingPlanTarget = null;
+        }
+
+        function applyPlanPreset(type, s1 = '', e1 = '', s2 = '', e2 = '') {
+            document.getElementById('pe-type').value = type;
+            if (s1) document.getElementById('pe-start1').value = s1;
+            if (e1) document.getElementById('pe-end1').value = e1;
+            if (s2) document.getElementById('pe-start2').value = s2;
+            if (e2) document.getElementById('pe-end2').value = e2;
+            document.getElementById('pe-break').value = ['early', 'day', 'late', 'split'].includes(type) ? 30 : 0;
+            onPlanTypeChange();
+        }
+
+        function onPlanTypeChange() {
+            const type = document.getElementById('pe-type').value;
+            const work = ['early', 'day', 'late', 'split'].includes(type);
+            document.getElementById('pe-times-wrap').classList.toggle('hidden', !work);
+
+            const splitWrap = document.getElementById('pe-split-wrap');
+            if (type === 'split') {
+                splitWrap.classList.remove('hidden');
+                splitWrap.classList.add('grid');
+            } else {
+                splitWrap.classList.add('hidden');
+                splitWrap.classList.remove('grid');
+            }
+            updatePlanEditorPreview();
+        }
+
+        function autoSetPlanBreak() {
+            const type = document.getElementById('pe-type').value;
+            const gross = calculateGrossMinutes(
+                document.getElementById('pe-start1').value,
+                document.getElementById('pe-end1').value,
+                type === 'split',
+                document.getElementById('pe-start2').value,
+                document.getElementById('pe-end2').value
+            );
+            document.getElementById('pe-break').value = gross > 360 ? 30 : 0;
+            updatePlanEditorPreview();
+        }
+
+        function buildPlanObjFromForm() {
+            const type = document.getElementById('pe-type').value;
+            const work = ['early', 'day', 'late', 'split'].includes(type);
+            return {
+                type,
+                station: document.getElementById('pe-station').value,
+                start1: work ? document.getElementById('pe-start1').value : '',
+                end1: work ? document.getElementById('pe-end1').value : '',
+                start2: type === 'split' ? document.getElementById('pe-start2').value : '',
+                end2: type === 'split' ? document.getElementById('pe-end2').value : '',
+                breakMin: work ? (Number(document.getElementById('pe-break').value) || 0) : 0,
+                note: document.getElementById('pe-note').value.trim()
+            };
+        }
+
+        function updatePlanEditorPreview() {
+            if (!editingPlanTarget) return;
+            const candidate = buildPlanObjFromForm();
+            const net = calcPlanNetHours(candidate);
+            document.getElementById('pe-preview-hours').textContent = `${formatHours(net)} Std.`;
+
+            const [y, m, d] = editingPlanTarget.dateStr.split('-').map(Number);
+            const dateObj = new Date(y, m - 1, d);
+            const warn = checkAzgRestWarning(editingPlanTarget.empId, dateObj, candidate, 'plan');
+
+            const warnEl = document.getElementById('pe-preview-warnings');
+            warnEl.innerHTML = warn
+                ? `<div class="text-xs font-extrabold text-red-400">${warn} (AZG Mindestruhezeit 11h)</div>`
+                : '';
+        }
+
+        function clearPlanCell() {
+            if (!editingPlanTarget) return;
+            delete appState.planned[`${editingPlanTarget.empId}_${editingPlanTarget.dateStr}`];
+            saveState();
+            closePlanEditor();
+            refreshActiveTab();
+            showToast('Schicht gelöscht.', 'info');
+        }
+
+        function savePlanCell() {
+            if (!editingPlanTarget) return;
+            appState.planned[`${editingPlanTarget.empId}_${editingPlanTarget.dateStr}`] = buildPlanObjFromForm();
+            saveState();
+            closePlanEditor();
+            refreshActiveTab();
+            showToast('Dienstplan gespeichert ✓');
+        }
+
+        // ==========================================
+        // MODAL 2: IST-ZEITEN EDITOR & SCHNELLAKTIONEN
+        // ==========================================
+        function quickConfirmActual(empId, dateStr) {
+            const p = appState.planned[`${empId}_${dateStr}`];
+            if (!p) return;
+            appState.actual[`${empId}_${dateStr}`] = {
+                status: isPlanWorking(p) ? (p.type === 'split' ? 'split' : 'worked') : p.type,
+                start1: p.start1 || '',
+                end1: p.end1 || '',
+                start2: p.start2 || '',
+                end2: p.end2 || '',
+                breakMin: Number(p.breakMin) || 0,
+                note: 'Wie geplant'
+            };
+            saveState();
+            refreshActiveTab();
+            showToast('Dienst wie geplant als Ist-Zeit übernommen ✓');
+        }
+
+        function quickAddActualMinutes(empId, dateStr, extraMin) {
+            const key = `${empId}_${dateStr}`;
+            const p = appState.planned[key];
+            const existing = appState.actual[key];
+
+            let base = existing ? { ...existing } : (p && isPlanWorking(p) ? {
+                status: p.type === 'split' ? 'split' : 'worked',
+                start1: p.start1,
+                end1: p.end1,
+                start2: p.start2 || '',
+                end2: p.end2 || '',
+                breakMin: Number(p.breakMin) || 0,
+                note: ''
+            } : null);
+
+            if (!base) {
+                openActualEditor(empId, dateStr);
+                return;
+            }
+
+            if (base.status === 'split' && base.end2) {
+                const m = timeToMinutes(base.end2);
+                if (m !== null) base.end2 = minutesToTime(m + extraMin);
+            } else if (base.end1) {
+                const m = timeToMinutes(base.end1);
+                if (m !== null) base.end1 = minutesToTime(m + extraMin);
+            }
+
+            base.note = base.note ? `${base.note} (+${extraMin}m)` : `Längerer Service (+${extraMin}m)`;
+            appState.actual[key] = base;
+            saveState();
+            refreshActiveTab();
+            showToast(`+${extraMin} Min. Servicezeit hinzugefügt ✓`);
+        }
+
+        function openActualEditor(empId, dateStr) {
+            const emp = appState.employees.find(e => e.id === empId);
+            if (!emp) return;
+
+            editingActualTarget = { empId, dateStr };
+            const key = `${empId}_${dateStr}`;
+            const p = appState.planned[key];
+            const a = appState.actual[key];
+
+            document.getElementById('ae-title').textContent = `${emp.name} – Ist-Zeit`;
+            document.getElementById('ae-subtitle').textContent = `Datum: ${dateStr.split('-').reverse().join('.')}`;
+
+            const pWork = isPlanWorking(p);
+            document.getElementById('ae-plan-ref').textContent = !p
+                ? 'Kein Dienst geplant (Frei)'
+                : pWork
+                ? `${getPlanLabel(p.type)}: ${p.start1}–${p.end1}${p.type === 'split' && p.start2 ? ` / ${p.start2}–${p.end2}` : ''} (${formatHoursShort(calcPlanNetHours(p))}h)`
+                : getPlanLabel(p.type);
+
+            document.getElementById('ae-btn-copy-plan').classList.toggle('hidden', !p);
+
+            const src = a || p;
+            const defaultStatus = a
+                ? a.status
+                : p
+                ? (pWork ? (p.type === 'split' ? 'split' : 'worked') : p.type)
+                : 'worked';
+
+            document.getElementById('ae-status').value = defaultStatus;
+            document.getElementById('ae-start1').value = (src && src.start1) || '08:00';
+            document.getElementById('ae-end1').value = (src && src.end1) || '16:30';
+            document.getElementById('ae-start2').value = (src && src.start2) || '17:30';
+            document.getElementById('ae-end2').value = (src && src.end2) || '21:30';
+            document.getElementById('ae-break').value = src ? (src.breakMin ?? 30) : 30;
+            document.getElementById('ae-note').value = (a && a.note) || '';
+
+            onActualStatusChange();
+            const m = document.getElementById('actual-editor-modal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        }
+
+        function closeActualEditor() {
+            const m = document.getElementById('actual-editor-modal');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+            editingActualTarget = null;
+        }
+
+        function copyPlanToActualForm() {
+            if (!editingActualTarget) return;
+            const p = appState.planned[`${editingActualTarget.empId}_${editingActualTarget.dateStr}`];
+            if (!p) return;
+            const work = isPlanWorking(p);
+            document.getElementById('ae-status').value = work ? (p.type === 'split' ? 'split' : 'worked') : p.type;
+            document.getElementById('ae-start1').value = p.start1 || '08:00';
+            document.getElementById('ae-end1').value = p.end1 || '16:30';
+            document.getElementById('ae-start2').value = p.start2 || '';
+            document.getElementById('ae-end2').value = p.end2 || '';
+            document.getElementById('ae-break').value = Number(p.breakMin) || 0;
+            onActualStatusChange();
+        }
+
+        function onActualStatusChange() {
+            const st = document.getElementById('ae-status').value;
+            const work = ['worked', 'split'].includes(st);
+            document.getElementById('ae-times-wrap').classList.toggle('hidden', !work);
+
+            const splitWrap = document.getElementById('ae-split-wrap');
+            if (st === 'split') {
+                splitWrap.classList.remove('hidden');
+                splitWrap.classList.add('grid');
+            } else {
+                splitWrap.classList.add('hidden');
+                splitWrap.classList.remove('grid');
+            }
+            updateActualEditorPreview();
+        }
+
+        function addMinutesToActualForm(mins) {
+            const st = document.getElementById('ae-status').value;
+            const targetInput = st === 'split' && document.getElementById('ae-end2').value
+                ? document.getElementById('ae-end2')
+                : document.getElementById('ae-end1');
+            const cur = timeToMinutes(targetInput.value);
+            if (cur !== null) {
+                targetInput.value = minutesToTime(cur + mins);
+                updateActualEditorPreview();
+            }
+        }
+
+        function setActualFormBreak(mins) {
+            document.getElementById('ae-break').value = mins;
+            updateActualEditorPreview();
+        }
+
+        function buildActualObjFromForm() {
+            const status = document.getElementById('ae-status').value;
+            const work = ['worked', 'split'].includes(status);
+            return {
+                status,
+                start1: work ? document.getElementById('ae-start1').value : '',
+                end1: work ? document.getElementById('ae-end1').value : '',
+                start2: status === 'split' ? document.getElementById('ae-start2').value : '',
+                end2: status === 'split' ? document.getElementById('ae-end2').value : '',
+                breakMin: work ? (Number(document.getElementById('ae-break').value) || 0) : 0,
+                note: document.getElementById('ae-note').value.trim()
+            };
+        }
+
+        function updateActualEditorPreview() {
+            if (!editingActualTarget) return;
+            const candidate = buildActualObjFromForm();
+            const net = calcActualNetHours(candidate);
+            const p = appState.planned[`${editingActualTarget.empId}_${editingActualTarget.dateStr}`];
+            const planNet = calcPlanNetHours(p);
+            const diff = net - planNet;
+
+            document.getElementById('ae-preview-hours').textContent = `${formatHours(net)} Std.`;
+            document.getElementById('ae-preview-diff').textContent = `Differenz zum geplanten Dienst: ${formatDiff(diff)}`;
+
+            const [y, m, d] = editingActualTarget.dateStr.split('-').map(Number);
+            const warn = checkAzgRestWarning(editingActualTarget.empId, new Date(y, m - 1, d), candidate, 'actual');
+            document.getElementById('ae-preview-warnings').innerHTML = warn
+                ? `<div class="text-xs font-extrabold text-red-400">${warn} (tatsächliches Dienstende)</div>`
+                : '';
+        }
+
+        function clearActualCell() {
+            if (!editingActualTarget) return;
+            delete appState.actual[`${editingActualTarget.empId}_${editingActualTarget.dateStr}`];
+            saveState();
+            closeActualEditor();
+            refreshActiveTab();
+            showToast('Ist-Zeit zurückgesetzt.', 'info');
+        }
+
+        function saveActualCell() {
+            if (!editingActualTarget) return;
+            appState.actual[`${editingActualTarget.empId}_${editingActualTarget.dateStr}`] = buildActualObjFromForm();
+            saveState();
+            closeActualEditor();
+            refreshActiveTab();
+            showToast('Ist-Arbeitszeit gespeichert ✓');
+        }
+
+        // ==========================================
+        // INITIALISIERUNG
+        // ==========================================
+        window.onload = function() {
+            initPwaManifestAndIcon();
+            loadState();
+            setMobileLayout('day');
+            switchTab('plan');
+        };
+    </script>
+</body>
+</html>
